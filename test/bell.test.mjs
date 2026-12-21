@@ -115,6 +115,7 @@ test('screenshot states are real played states', () => {
   assert.equal(keypad.keypadInput, '41');
   const winch = shotState('winch');
   assert.equal(winch.gearFitted, true);
+  assert.equal(winch.focus, 'winch');
   assert.deepEqual(winch.chainInput, ['short', 'short']);
   const dawn = shotState('dawn');
   assert.equal(dawn.escaped, true);
@@ -132,6 +133,41 @@ test('hotspots cover wheel, bottles, safe, chain, bell, inventory', () => {
   s.focus = 'safe';
   assert.equal(hitTest(s, 427, 386), 'key:1');
   assert.ok(hotspots(s).length > 10);
+});
+
+test('winch close-up: chain, strike and close are clickable', () => {
+  const s = shotState('winch');
+  assert.equal(hitTest(s, 660, 300), 'chain');
+  assert.equal(hitTest(s, 660, 452), 'chain', 'the ring itself');
+  assert.equal(hitTest(s, 762, 514), 'bell', 'strike button');
+  assert.equal(hitTest(s, 812, 92), 'close');
+  assert.equal(hitTest(s, 60, 300), 'close', 'backdrop steps back');
+  // Pulling inside the close-up still walks the rhythm.
+  pullChain(s, 'long');
+  assert.equal(s.chainReady, true);
+  strikeBell(s, 400);
+  assert.equal(s.escaped, true);
+});
+
+test('wheel close-up: big compass points turn the dial', () => {
+  const s = newGame();
+  s.focus = 'wheel';
+  assert.equal(hitTest(s, 500, 180), 'wheel:N');
+  assert.equal(hitTest(s, 632, 312), 'wheel:E');
+  assert.equal(hitTest(s, 500, 444), 'wheel:S');
+  assert.equal(hitTest(s, 368, 312), 'wheel:W');
+  assert.equal(hitTest(s, 742, 92), 'close');
+  turnWheel(s, 'N'); turnWheel(s, 'E'); turnWheel(s, 'S');
+  assert.equal(s.drawerOpen, true);
+});
+
+test('keeper and cat are examinable in the room', () => {
+  const s = newGame();
+  assert.equal(hitTest(s, 952, 470), 'examine:keeper');
+  assert.equal(hitTest(s, 863, 500), 'examine:cat');
+  examine(s, 'keeper');
+  assert.match(s.message, /lantern in hand/);
+  assert.equal(s.examined.length, 1);
 });
 
 test('examining props and journal pages unlock with the locks', () => {

@@ -153,6 +153,16 @@ function drawWindow(c, s, t) {
   c.fillRect(x + 164, y + 224, 4, 28);
   c.beginPath(); c.moveTo(x + 168, y + 226); c.lineTo(x + 168, y + 250); c.lineTo(x + 190, y + 250); c.closePath();
   c.fillStyle = s.dawn ? '#fff6e0' : '#9fb6cc'; c.fill();
+  if (!s.dawn) {
+    // Rain needling the glass, slanting in off the sea.
+    c.strokeStyle = 'rgba(190,220,255,0.4)';
+    c.lineWidth = 2;
+    for (let i = 0; i < 30; i++) {
+      const rx = x + ((i * 67 + t * 0.06) % (w + 40)) - 20;
+      const ry = y + ((i * 97 + t * 0.22) % (h + 30)) - 15;
+      line(c, rx, ry, rx - 7, ry + 20);
+    }
+  }
   if (s.escaped) {
     // Rescue rope dropped past the window, with a loop and a lantern.
     c.strokeStyle = '#d9b878'; c.lineWidth = 6;
@@ -501,12 +511,16 @@ function drawBellAndWinch(c, s, t) {
   for (let i = 0; i < 5; i++) { circ(c, wx + 66, wy + 62, 12 + i * 8); c.stroke(); }
   if (s.gearFitted) {
     drawGearIcon(c, wx + 66, wy + 62, 52, GOLD);
-    text(c, 'GEAR FITTED', wx + 66, wy + 162, 15, '#a8e69a', 'center');
   } else {
     circ(c, wx + 66, wy + 62, 15); c.fillStyle = '#141c2a'; c.fill();
     c.strokeStyle = GOLD; c.lineWidth = 3; c.stroke();
-    text(c, 'gear missing', wx + 66, wy + 162, 14, INK, 'center', 600, 'Verdana, sans-serif');
   }
+  // Gear status sits on the winch frame itself, clear of the pips.
+  rr(c, wx + 6, wy + 124, 120, 24, 8);
+  c.fillStyle = 'rgba(10,16,26,0.88)'; c.fill();
+  c.strokeStyle = s.gearFitted ? '#57d98a' : GOLD; c.lineWidth = 2; c.stroke();
+  text(c, s.gearFitted ? 'GEAR FITTED' : 'gear missing', wx + 66, wy + 137,
+    14, s.gearFitted ? '#a8e69a' : INK, 'center', 700, 'Verdana, sans-serif');
   text(c, 'WINCH', wx + 66, wy + 4, 16, GOLD_HI, 'center');
   // Pull chain hanging by the winch, with a handle ring.
   const pull = s.chainInput.length;
@@ -515,7 +529,12 @@ function drawBellAndWinch(c, s, t) {
   circ(c, wx + 152, wy + 112 + pull * 10, 15);
   c.strokeStyle = GOLD; c.lineWidth = 6; c.stroke();
   text(c, 'CHAIN', wx + 152, wy - 8, 14, GOLD_HI, 'center');
-  text(c, s.chainReady ? 'ready — strike!' : 'tap, tap, hold', wx + 152, wy + 146, 13, INK, 'center', 600, 'Verdana, sans-serif');
+  // Instruction pill under the label, clear of ring, pips and cat.
+  rr(c, wx + 100, wy + 2, 104, 26, 9);
+  c.fillStyle = 'rgba(10,16,26,0.88)'; c.fill();
+  c.strokeStyle = s.chainReady || s.escaped ? '#57d98a' : GOLD; c.lineWidth = 2; c.stroke();
+  text(c, s.escaped ? '✓ bell rung' : s.chainReady ? 'ready — strike!' : 'tap, tap, hold', wx + 152, wy + 16,
+    13, s.chainReady || s.escaped ? '#a8e69a' : INK, 'center', 700, 'Verdana, sans-serif');
   // Chain progress pips.
   ['short', 'short', 'long'].forEach((k, i) => {
     const done = s.chainInput.length > i || s.chainReady || s.escaped;
@@ -523,25 +542,320 @@ function drawBellAndWinch(c, s, t) {
     c.fillStyle = done ? '#57d98a' : '#26324a'; c.fill();
     c.strokeStyle = GOLD; c.lineWidth = 2; c.stroke();
   });
-  // Barrel, crate, rope coil, lantern post — harbour clutter.
-  c.fillStyle = '#6e4822'; rr(c, 896, 512, 62, 92, 14); c.fill();
+  // Barrel, crate, rope coil — harbour clutter between winch and keeper.
+  c.fillStyle = 'rgba(0,0,0,0.35)';
+  c.beginPath(); c.ellipse(803, 608, 36, 8, 0, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.ellipse(863, 608, 42, 8, 0, 0, Math.PI * 2); c.fill();
+  const barrelG = c.createLinearGradient(776, 0, 830, 0);
+  barrelG.addColorStop(0, '#54381c'); barrelG.addColorStop(0.5, '#7c5a30'); barrelG.addColorStop(1, '#46300f');
+  c.fillStyle = barrelG; rr(c, 776, 514, 54, 90, 13); c.fill();
   c.strokeStyle = '#2a1a0c'; c.lineWidth = 3; c.stroke();
-  for (const yy of [532, 562, 590]) line(c, 898, yy, 956, yy);
+  c.beginPath(); c.ellipse(803, 518, 24, 7, 0, 0, Math.PI * 2);
+  c.fillStyle = '#8a6a3a'; c.fill(); c.stroke();
+  for (const yy of [536, 562, 588]) line(c, 778, yy, 828, yy);
   c.fillStyle = '#7c5a30'; rr(c, 830, 552, 66, 52, 5); c.fill();
-  c.strokeStyle = '#3a2410'; c.stroke();
+  c.strokeStyle = '#3a2410'; c.lineWidth = 3; c.stroke();
   line(c, 830, 552, 896, 604); line(c, 896, 552, 830, 604);
   c.strokeStyle = '#d9b878'; c.lineWidth = 5;
   for (let i = 0; i < 3; i++) { c.beginPath(); c.ellipse(438, 602 - i * 7, 38 - i * 7, 12 - i * 2, 0, 0, Math.PI * 2); c.stroke(); }
-  // Cat asleep on the crate, tail twitching.
-  c.fillStyle = '#2e3444';
-  c.beginPath(); c.ellipse(862, 544, 26, 13, 0, 0, Math.PI * 2); c.fill();
-  circ(c, 886, 536, 11); c.fill();
-  c.beginPath(); c.moveTo(878, 528); c.lineTo(880, 516); c.lineTo(888, 526); c.closePath(); c.fill();
-  c.beginPath(); c.moveTo(888, 526); c.lineTo(894, 516); c.lineTo(896, 528); c.closePath(); c.fill();
-  c.strokeStyle = '#2e3444'; c.lineWidth = 6;
-  c.beginPath(); c.moveTo(838, 548);
-  c.quadraticCurveTo(818, 536 + Math.sin(t * 0.004) * 6, 822, 520); c.stroke();
-  text(c, 'Moth, the tower cat', 862, 620, 12, 'rgba(243,229,195,0.75)', 'center', 600, 'Verdana, sans-serif');
+  drawCat(c, t);
+  text(c, 'Moth', 863, 620, 13, GOLD_HI, 'center', 700, 'Verdana, sans-serif');
+}
+
+// Moth, awake and sitting up on her crate, watching the lantern.
+function drawCat(c, t) {
+  const ORANGE = '#e8912d';
+  const DARK = '#b8641a';
+  const CREAM = '#f7e3c0';
+  // Tail curled round her paws, tip flicking.
+  c.strokeStyle = ORANGE; c.lineCap = 'round'; c.lineWidth = 11;
+  c.beginPath(); c.moveTo(890, 546);
+  c.quadraticCurveTo(902, 522 + Math.sin(t * 0.005) * 4, 888, 506); c.stroke();
+  c.strokeStyle = DARK; c.lineWidth = 11;
+  c.beginPath(); c.moveTo(892, 518 + Math.sin(t * 0.005) * 4); c.lineTo(888, 506); c.stroke();
+  c.lineCap = 'butt';
+  // Haunches and chest.
+  c.fillStyle = ORANGE;
+  c.beginPath(); c.ellipse(863, 532, 31, 23, 0, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.ellipse(863, 516, 22, 26, 0, 0, Math.PI * 2); c.fill();
+  c.fillStyle = CREAM;
+  c.beginPath(); c.ellipse(863, 524, 12, 18, 0, 0, Math.PI * 2); c.fill();
+  // Back stripes.
+  c.strokeStyle = DARK; c.lineWidth = 4;
+  for (const [sx, sy] of [[840, 514], [838, 528], [886, 514], [888, 528]]) {
+    c.beginPath(); c.arc(sx, sy, 9, -0.7, 0.7); c.stroke();
+  }
+  // Front legs and paws on the crate edge.
+  c.fillStyle = ORANGE;
+  rr(c, 848, 524, 11, 28, 5); c.fill();
+  rr(c, 867, 524, 11, 28, 5); c.fill();
+  c.fillStyle = CREAM;
+  c.beginPath(); c.ellipse(853, 552, 9, 5, 0, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.ellipse(873, 552, 9, 5, 0, 0, Math.PI * 2); c.fill();
+  // Head: ears, stripes, wide-awake eyes on the keeper.
+  c.fillStyle = ORANGE;
+  c.beginPath(); c.moveTo(846, 482); c.lineTo(844, 460); c.lineTo(860, 474); c.closePath(); c.fill();
+  c.beginPath(); c.moveTo(880, 482); c.lineTo(882, 460); c.lineTo(866, 474); c.closePath(); c.fill();
+  c.fillStyle = '#f2a7a0';
+  c.beginPath(); c.moveTo(849, 478); c.lineTo(848, 467); c.lineTo(856, 475); c.closePath(); c.fill();
+  c.beginPath(); c.moveTo(877, 478); c.lineTo(878, 467); c.lineTo(870, 475); c.closePath(); c.fill();
+  circ(c, 863, 492, 22); c.fillStyle = ORANGE; c.fill();
+  c.strokeStyle = DARK; c.lineWidth = 3.5;
+  for (const dx of [-8, 0, 8]) line(c, 863 + dx, 472, 863 + dx, 480);
+  c.fillStyle = CREAM;
+  c.beginPath(); c.ellipse(863, 503, 11, 8, 0, 0, Math.PI * 2); c.fill();
+  for (const ex of [854, 872]) {
+    circ(c, ex, 492, 6); c.fillStyle = '#2e7d46'; c.fill();
+    circ(c, ex + 2, 492, 2.6); c.fillStyle = '#141c2a'; c.fill();
+    circ(c, ex + 3, 490, 1.4); c.fillStyle = '#fff'; c.fill();
+  }
+  c.fillStyle = '#d96a6a';
+  c.beginPath(); c.moveTo(859, 500); c.lineTo(867, 500); c.lineTo(863, 505); c.closePath(); c.fill();
+  c.strokeStyle = 'rgba(255,244,220,0.8)'; c.lineWidth = 1.6;
+  for (const [x1, y1, x2, y2] of [[850, 500, 830, 496], [850, 504, 831, 506], [876, 500, 896, 496], [876, 504, 895, 506]]) {
+    line(c, x1, y1, x2, y2);
+  }
+}
+
+// A hanging oil lantern with a live flame, centre of the glass at x,y.
+function drawLantern(c, x, y, scale, t) {
+  const glow = c.createRadialGradient(x, y, 4, x, y, 86 * scale);
+  glow.addColorStop(0, 'rgba(255,205,110,0.55)');
+  glow.addColorStop(0.5, 'rgba(255,176,66,0.20)');
+  glow.addColorStop(1, 'rgba(255,160,50,0)');
+  c.fillStyle = glow; circ(c, x, y, 86 * scale); c.fill();
+  c.save(); c.translate(x, y); c.scale(scale, scale);
+  c.strokeStyle = '#2c2118'; c.lineWidth = 4;
+  c.beginPath(); c.arc(0, -26, 13, Math.PI, 0); c.stroke();
+  c.fillStyle = '#31456e';
+  c.beginPath(); c.moveTo(-17, -22); c.lineTo(17, -22); c.lineTo(11, -34); c.lineTo(-11, -34); c.closePath(); c.fill();
+  c.fillStyle = 'rgba(255,214,140,0.92)';
+  rr(c, -15, -22, 30, 42, 8); c.fill();
+  const fl = 1 + Math.sin(t * 0.014) * 0.13;
+  c.fillStyle = '#ff9d3c';
+  c.beginPath(); c.ellipse(0, 2, 7 * fl, 14 * fl, 0, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#fff0bc';
+  c.beginPath(); c.ellipse(0, 6, 3.5, 8, 0, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = '#2c2118'; c.lineWidth = 3.5;
+  rr(c, -15, -22, 30, 42, 8); c.stroke();
+  line(c, -15, -2, 15, -2);
+  c.fillStyle = '#31456e'; rr(c, -18, 20, 36, 10, 4); c.fill();
+  c.restore();
+}
+
+function limb(c, pts, width, color) {
+  c.strokeStyle = color; c.lineWidth = width; c.lineCap = 'round'; c.lineJoin = 'round';
+  c.beginPath();
+  c.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+  c.stroke();
+  c.lineCap = 'butt'; c.lineJoin = 'miter';
+}
+function cuff(c, from, to) {
+  const dx = to[0] - from[0], dy = to[1] - from[1];
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len, uy = dy / len;
+  limb(c, [[to[0] - ux * 20, to[1] - uy * 20], [to[0] - ux * 6, to[1] - uy * 6]], 27, '#c98f2e');
+}
+function hand(c, x, y) {
+  circ(c, x, y, 12); c.fillStyle = '#e8b48c'; c.fill();
+  c.strokeStyle = 'rgba(120,70,30,0.55)'; c.lineWidth = 2; c.stroke();
+}
+
+// The keeper himself, foreground right. His pose is the room's
+// state-change made flesh: lantern up at the door, pointing at the
+// safe, hammer ready by the bell, waving at the rope at dawn. He
+// never covers a lock, the inventory, or the clue log.
+function drawKeeper(c, s, t) {
+  const stage = lockStage(s);
+  const COAT = '#2e4a5e';
+  const SLEEVE = '#27404f';
+  // Contact shadow and the lantern's pool on the boards.
+  c.fillStyle = 'rgba(0,0,0,0.42)';
+  c.beginPath(); c.ellipse(952, 628, 66, 10, 0, 0, Math.PI * 2); c.fill();
+  const pool = c.createRadialGradient(920, 612, 6, 920, 612, 130);
+  pool.addColorStop(0, 'rgba(255,190,100,0.20)'); pool.addColorStop(1, 'rgba(255,190,100,0)');
+  c.fillStyle = pool;
+  c.beginPath(); c.ellipse(920, 612, 130, 24, 0, 0, Math.PI * 2); c.fill();
+  // Trousers and boots.
+  c.fillStyle = '#3a3f4a';
+  rr(c, 926, 548, 24, 58, 7); c.fill();
+  rr(c, 956, 548, 24, 58, 7); c.fill();
+  for (const bx of [918, 950]) {
+    c.fillStyle = '#2c2118'; rr(c, bx, 598, 38, 30, 9); c.fill();
+    c.fillStyle = 'rgba(255,240,200,0.28)'; rr(c, bx + 5, 602, 16, 7, 3); c.fill();
+    c.fillStyle = '#191008'; c.fillRect(bx - 2, 624, 42, 6);
+  }
+  // Long oilskin coat.
+  const coatG = c.createLinearGradient(904, 0, 998, 0);
+  coatG.addColorStop(0, '#22394a'); coatG.addColorStop(0.45, COAT); coatG.addColorStop(1, '#1d303e');
+  c.fillStyle = coatG;
+  c.beginPath();
+  c.moveTo(916, 406);
+  c.quadraticCurveTo(952, 392, 988, 406);
+  c.quadraticCurveTo(992, 486, 998, 560);
+  c.quadraticCurveTo(952, 574, 904, 560);
+  c.quadraticCurveTo(910, 486, 916, 406);
+  c.closePath(); c.fill();
+  c.strokeStyle = 'rgba(0,0,0,0.45)'; c.lineWidth = 3; c.stroke();
+  // Belt, buckle, buttons, pocket flaps.
+  c.fillStyle = '#4a2d16'; c.fillRect(914, 490, 76, 17);
+  c.strokeStyle = GOLD; c.lineWidth = 3; c.strokeRect(940, 491, 24, 15);
+  c.fillStyle = GOLD;
+  for (const by of [438, 466, 526]) { circ(c, 968, by, 4.5); c.fill(); }
+  c.strokeStyle = 'rgba(232,182,76,0.55)'; c.lineWidth = 2.5;
+  line(c, 952, 420, 952, 488); line(c, 952, 507, 952, 558);
+  c.fillStyle = '#22394a';
+  rr(c, 918, 518, 26, 20, 4); c.fill(); rr(c, 962, 518, 26, 20, 4); c.fill();
+  // Scarf: wrap behind the beard, striped tail down the coat.
+  c.fillStyle = '#b84a3a';
+  c.beginPath(); c.ellipse(952, 402, 42, 17, 0, 0, Math.PI * 2); c.fill();
+  c.beginPath();
+  c.moveTo(918, 408); c.lineTo(940, 414); c.lineTo(936, 486); c.lineTo(916, 478);
+  c.closePath(); c.fill();
+  c.strokeStyle = '#e8b64c'; c.lineWidth = 4;
+  line(c, 919, 446, 938, 452); line(c, 918, 466, 937, 472);
+  // Head, beard, sou'wester hat.
+  const skinG = c.createRadialGradient(942, 344, 8, 952, 356, 40);
+  skinG.addColorStop(0, '#f2c69c'); skinG.addColorStop(1, '#d99a68');
+  circ(c, 952, 356, 33); c.fillStyle = skinG; c.fill();
+  circ(c, 920, 358, 8); c.fillStyle = '#e0a878'; c.fill();
+  circ(c, 984, 358, 8); c.fill();
+  // Beard: a great grey wedge to the chest, strand lines over it.
+  const beardG = c.createLinearGradient(0, 366, 0, 478);
+  beardG.addColorStop(0, '#e3e8ef'); beardG.addColorStop(1, '#aeb8c6');
+  c.fillStyle = beardG;
+  c.beginPath();
+  c.moveTo(921, 362);
+  c.quadraticCurveTo(918, 430, 938, 466);
+  c.quadraticCurveTo(952, 482, 966, 466);
+  c.quadraticCurveTo(986, 430, 983, 362);
+  c.quadraticCurveTo(952, 392, 921, 362);
+  c.closePath(); c.fill();
+  c.strokeStyle = 'rgba(110,125,145,0.65)'; c.lineWidth = 2.5;
+  for (const dx of [-20, -10, 0, 10, 20]) {
+    c.beginPath(); c.moveTo(952 + dx, 396);
+    c.quadraticCurveTo(952 + dx * 1.15, 432, 952 + dx * 0.55, 462); c.stroke();
+  }
+  // Moustache, nose, cheeks, eyes following the next lock.
+  c.fillStyle = '#eef1f6';
+  c.beginPath(); c.ellipse(938, 380, 15, 8, 0.35, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.ellipse(966, 380, 15, 8, -0.35, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#e0a878';
+  c.beginPath(); c.ellipse(928, 366, 9, 12, 0.2, 0, Math.PI * 2); c.fill();
+  c.fillStyle = 'rgba(217,106,106,0.4)';
+  circ(c, 934, 366, 8); c.fill(); circ(c, 972, 366, 8); c.fill();
+  const gaze = stage === 3 ? [-2, -3] : [-3.5, 0];
+  for (const ex of [940, 964]) {
+    circ(c, ex, 350, 7); c.fillStyle = '#fff8ec'; c.fill();
+    circ(c, ex + gaze[0], 350 + gaze[1], 3.4); c.fillStyle = '#26324a'; c.fill();
+    circ(c, ex + gaze[0] + 1.2, 348.5 + gaze[1], 1.3); c.fillStyle = '#fff'; c.fill();
+  }
+  c.strokeStyle = '#cfd6e0'; c.lineWidth = 6; c.lineCap = 'round';
+  const browLift = stage >= 2 ? -4 : 0;
+  line(c, 931, 340 + browLift, 949, 337 + browLift);
+  line(c, 957, 337 + browLift, 975, 340 + browLift);
+  c.lineCap = 'butt';
+  if (stage === 3) {
+    c.strokeStyle = '#8a4a2a'; c.lineWidth = 3.5;
+    c.beginPath(); c.arc(952, 386, 10, 0.25, Math.PI - 0.25); c.stroke();
+  }
+  // Hat: mustard sou'wester, dark band, brass badge.
+  c.fillStyle = '#c98f2e';
+  c.beginPath(); c.ellipse(952, 326, 54, 14, 0, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = '#7c5a24'; c.lineWidth = 3; c.stroke();
+  const hatG = c.createLinearGradient(918, 0, 986, 0);
+  hatG.addColorStop(0, '#a5763f'); hatG.addColorStop(0.5, '#e0aa4e'); hatG.addColorStop(1, '#8a5f22');
+  c.fillStyle = hatG;
+  c.beginPath();
+  c.moveTo(920, 326);
+  c.quadraticCurveTo(922, 284, 952, 282);
+  c.quadraticCurveTo(982, 284, 984, 326);
+  c.closePath(); c.fill(); c.stroke();
+  c.fillStyle = '#31456e'; c.fillRect(920, 312, 64, 13);
+  circ(c, 952, 318, 6); c.fillStyle = GOLD_HI; c.fill();
+  text(c, 'IX', 952, 319, 8, '#7c5a24', 'center');
+  // Arms and what they hold, by stage. Right arm first, then left.
+  const shL = [922, 414], shR = [982, 414];
+  if (stage === 0) {
+    limb(c, [shR, [990, 462], [966, 498]], 24, SLEEVE);
+    hand(c, 966, 498);
+    limb(c, [shL, [884, 424], [846, 400]], 24, SLEEVE);
+    cuff(c, [884, 424], [846, 400]);
+    hand(c, 846, 400);
+    drawLantern(c, 846, 438, 1, t);
+  } else if (stage === 1) {
+    // Cover pose: pointing at the safe, lantern low in the other hand.
+    limb(c, [shR, [964, 468], [916, 488]], 24, SLEEVE);
+    cuff(c, [964, 468], [916, 488]);
+    hand(c, 916, 488);
+    drawLantern(c, 916, 526, 1, t);
+    limb(c, [shL, [850, 386]], 24, SLEEVE);
+    cuff(c, shL, [850, 386]);
+    hand(c, 850, 386);
+    limb(c, [[844, 382], [826, 374]], 8, '#e8b48c');
+  } else if (stage === 2) {
+    limb(c, [shR, [990, 486], [982, 450]], 24, SLEEVE);
+    cuff(c, [990, 486], [982, 450]);
+    drawHammerIcon(c, 976, 404, 1.05);
+    hand(c, 982, 450);
+    limb(c, [shL, [886, 394], [858, 362]], 24, SLEEVE);
+    cuff(c, [886, 394], [858, 362]);
+    hand(c, 858, 362);
+    drawLantern(c, 858, 400, 1, t);
+  } else {
+    limb(c, [shR, [964, 468], [916, 488]], 24, SLEEVE);
+    cuff(c, [964, 468], [916, 488]);
+    hand(c, 916, 488);
+    drawLantern(c, 916, 526, 1, t);
+    const wave = Math.sin(t * 0.008) * 7;
+    limb(c, [shL, [896, 356], [884 + wave, 302]], 24, SLEEVE);
+    cuff(c, [896, 356], [884 + wave, 302]);
+    hand(c, 884 + wave, 302);
+    limb(c, [[880 + wave, 294], [874 + wave, 280]], 7, '#e8b48c');
+    limb(c, [[888 + wave, 293], [888 + wave, 278]], 7, '#e8b48c');
+    c.strokeStyle = 'rgba(255,226,154,0.75)'; c.lineWidth = 3.5;
+    c.beginPath(); c.arc(884, 300, 34, -2.4, -1.2); c.stroke();
+    c.beginPath(); c.arc(884, 300, 46, -2.3, -1.3); c.stroke();
+  }
+}
+
+// Foreground depth: top beam, hanging lanterns, dust in the lamplight,
+// a vignette that leaves every label readable.
+function drawForeground(c, s, t) {
+  c.fillStyle = '#241708';
+  c.fillRect(0, 0, PANEL_X, 24);
+  c.fillStyle = '#3a2410';
+  c.fillRect(0, 20, PANEL_X, 5);
+  c.fillRect(0, 0, 15, BAR_Y);
+  c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineWidth = 2;
+  for (let x = 60; x < PANEL_X; x += 92) line(c, x, 3, x + 26, 21);
+  // Diagonal braces in the top corners.
+  limb(c, [[15, 108], [104, 24]], 17, '#2c1c0c');
+  limb(c, [[PANEL_X - 4, 104], [PANEL_X - 96, 24]], 17, '#2c1c0c');
+  // Hanging lanterns on short chains.
+  for (const [lx, ly, sc] of [[470, 104, 0.8], [968, 92, 0.72]]) {
+    c.strokeStyle = '#20242c'; c.lineWidth = 4;
+    line(c, lx, 24, lx, ly - 40 * sc);
+    drawLantern(c, lx, ly, sc, t);
+  }
+  // Dust motes drifting through the lamp and lantern light.
+  const r = rng(1234);
+  for (let i = 0; i < 46; i++) {
+    const baseX = 180 + r() * 760;
+    const baseY = 120 + r() * 420;
+    const dx = Math.sin(t * 0.0004 + i * 1.7) * 9;
+    const dy = Math.cos(t * 0.0003 + i * 2.3) * 7;
+    c.fillStyle = `rgba(255,226,170,${0.10 + r() * 0.22})`;
+    circ(c, baseX + dx, baseY + dy, 1.4 + r() * 1.8); c.fill();
+  }
+  // Vignette over the room only.
+  const vg = c.createRadialGradient(503, 317, 330, 503, 317, 760);
+  vg.addColorStop(0, 'rgba(0,0,0,0)');
+  vg.addColorStop(1, 'rgba(4,6,12,0.40)');
+  c.fillStyle = vg;
+  c.fillRect(0, 0, PANEL_X, BAR_Y);
+  void s;
 }
 
 export function drawKeyIcon(c, x, y, scale = 1, color = GOLD) {
@@ -553,8 +867,8 @@ export function drawKeyIcon(c, x, y, scale = 1, color = GOLD) {
   line(c, 26, 0, 26, 14);
   c.restore();
 }
-export function drawGearIcon(c, x, y, r, color = GOLD) {
-  c.save(); c.translate(x, y);
+export function drawGearIcon(c, x, y, r, color = GOLD, rot = 0) {
+  c.save(); c.translate(x, y); c.rotate(rot);
   c.fillStyle = color;
   for (let i = 0; i < 9; i++) {
     c.save(); c.rotate((i / 9) * Math.PI * 2);
@@ -636,7 +950,7 @@ function drawPanel(c, s) {
     wrapText(c, entry, x + 42, y, 212, 13.5, INK);
   });
   // Controls footer.
-  text(c, `examined ${s.examined.length}/7 · click the room`, x + 137, 588, 12.5, 'rgba(243,229,195,0.85)', 'center', 600, 'Verdana, sans-serif');
+  text(c, `examined ${s.examined.length}/8 · click the room`, x + 137, 588, 12.5, 'rgba(243,229,195,0.85)', 'center', 600, 'Verdana, sans-serif');
   text(c, 'click objects · H hint · R restart', x + 137, 606, 12.5, 'rgba(243,229,195,0.7)', 'center', 600, 'Verdana, sans-serif');
   text(c, 'keys 0-9 work the keypad', x + 137, 624, 12.5, 'rgba(243,229,195,0.7)', 'center', 600, 'Verdana, sans-serif');
 }
@@ -740,6 +1054,146 @@ function drawSafeCloseup(c, s, t) {
   text(c, '✕', x + w - 28, y + 29, 16, '#fff', 'center', 700, 'Verdana, sans-serif');
 }
 
+function closeButton(c, x, y) {
+  circ(c, x, y, 17); c.fillStyle = '#7d3a2e'; c.fill();
+  c.strokeStyle = GOLD; c.lineWidth = 2.5; c.stroke();
+  text(c, '✕', x, y + 1, 16, '#fff', 'center', 700, 'Verdana, sans-serif');
+}
+
+// Lock III up close: meshing gears, the pull chain at arm's length,
+// the short-short-long rhythm as three big pills, hammer strike.
+function drawWinchCloseup(c, s, t) {
+  c.fillStyle = 'rgba(6,10,18,0.74)';
+  c.fillRect(0, 0, PANEL_X, BAR_Y);
+  const x = 160, y = 64, w = 680, h = 512;
+  rr(c, x, y, w, h, 18);
+  const g = c.createLinearGradient(x, y, x + w, y + h);
+  g.addColorStop(0, '#2c3850'); g.addColorStop(1, '#182136');
+  c.fillStyle = g; c.fill();
+  c.strokeStyle = GOLD; c.lineWidth = 4; c.stroke();
+  text(c, 'LOCK III — THE WINCH', x + w / 2, y + 36, 27, GOLD_HI, 'center');
+  text(c, 'nine teeth, one chipped — seated true', x + 258, y + 64, 15, INK, 'center', 600, 'Verdana, sans-serif');
+  // Timber frame behind the mechanism.
+  c.fillStyle = WOOD_D;
+  c.fillRect(x + 66, y + 108, 26, 300);
+  c.fillRect(x + 396, y + 108, 26, 300);
+  c.fillRect(x + 52, y + 392, 384, 24);
+  c.fillStyle = WOOD;
+  c.fillRect(x + 66, y + 108, 8, 300); c.fillRect(x + 396, y + 108, 8, 300);
+  // Drum with rope wraps behind the great gear.
+  circ(c, 350, 316, 128); c.fillStyle = '#4a2d16'; c.fill();
+  c.strokeStyle = '#2a1a0c'; c.lineWidth = 5; c.stroke();
+  c.strokeStyle = 'rgba(217,184,120,0.7)'; c.lineWidth = 5;
+  for (let i = 0; i < 4; i++) { circ(c, 350, 316, 96 + i * 10); c.stroke(); }
+  // Meshing gears: the great wheel and its pinion, turned by the pulls.
+  const turn = s.chainInput.length * 0.55 + (s.chainReady || s.escaped ? 0.35 : 0);
+  drawGearIcon(c, 350, 316, 104, GOLD, turn);
+  drawGearIcon(c, 492, 234, 58, '#c98f2e', -turn * 1.8 + 0.18);
+  c.fillStyle = '#26324a';
+  for (let i = 0; i < 5; i++) {
+    const a = turn + (i / 5) * Math.PI * 2;
+    circ(c, 350 + Math.cos(a) * 62, 316 + Math.sin(a) * 62, 13); c.fill();
+  }
+  circ(c, 350, 316, 24); c.fillStyle = '#7c5a24'; c.fill();
+  c.strokeStyle = '#4a2c08'; c.lineWidth = 4; c.stroke();
+  circ(c, 350, 316, 9); c.fillStyle = GOLD_HI; c.fill();
+  circ(c, 492, 234, 14); c.fillStyle = '#7c5a24'; c.fill(); c.stroke();
+  // The pull chain: individual links down to a big ring, keeper's
+  // sleeve reaching in from the right to grip it.
+  const pullY = s.chainInput.length * 16 + (s.chainReady ? 22 : 0);
+  const chainX = 660;
+  c.strokeStyle = '#c8d2e0'; c.lineWidth = 4;
+  for (let ly = y + 96; ly < 392 + pullY; ly += 21) {
+    c.beginPath(); c.ellipse(chainX, ly, 8, 12, (Math.round(ly / 21) % 2) * 0.5 - 0.25, 0, Math.PI * 2); c.stroke();
+  }
+  limb(c, [[x + w, 372], [chainX + 40, 404 + pullY]], 34, '#27404f');
+  cuff(c, [x + w, 372], [chainX + 40, 404 + pullY]);
+  circ(c, chainX, 420 + pullY, 32);
+  c.strokeStyle = GOLD; c.lineWidth = 10; c.stroke();
+  hand(c, chainX + 30, 406 + pullY);
+  text(c, 'CHAIN', chainX, y + 84, 16, GOLD_HI, 'center');
+  // Rhythm pills: short, short, long, filled as the pulls land.
+  text(c, s.chainReady ? 'the bell hangs cocked — strike it' : 'tap, tap, hold',
+    x + 258, y + 440, 21, s.chainReady ? '#a8e69a' : GOLD_HI, 'center');
+  ['1 · SHORT', '2 · SHORT', '3 · LONG'].forEach((label, i) => {
+    const px = x + 30 + i * 165, py = y + 462;
+    const done = s.chainInput.length > i || s.chainReady || s.escaped;
+    const current = !done && s.chainInput.length === i && !s.chainReady;
+    rr(c, px, py, 150, 40, 12);
+    c.fillStyle = done ? '#1e4426' : current ? '#4a3a16' : '#202a3e'; c.fill();
+    c.strokeStyle = done ? '#57d98a' : current ? GOLD_HI : '#3a4a61';
+    c.lineWidth = current ? 4 : 2.5; c.stroke();
+    text(c, done ? `✓ ${label}` : label, px + 75, py + 21, 17,
+      done ? '#a8e69a' : current ? GOLD_HI : INK, 'center', 700, 'Verdana, sans-serif');
+  });
+  // Strike button with the hammer, lit once the bell is cocked.
+  const bx = x + 540, by = y + 398;
+  const ready = s.chainReady && !s.escaped;
+  const pulse = ready ? 0.8 + Math.sin(t * 0.01) * 0.2 : 1;
+  rr(c, bx, by, 124, 104, 14);
+  c.fillStyle = ready ? `rgba(122,84,20,${pulse})` : '#202a3e'; c.fill();
+  c.strokeStyle = ready ? GOLD_HI : '#3a4a61'; c.lineWidth = ready ? 4 : 2.5; c.stroke();
+  drawHammerIcon(c, bx + 62, by + 38, 0.95);
+  text(c, 'STRIKE', bx + 62, by + 76, 19, ready ? GOLD_HI : INK, 'center', 700, 'Verdana, sans-serif');
+  text(c, ready ? 'the ninth bell' : 'when ready', bx + 62, by + 94, 12, 'rgba(243,229,195,0.75)', 'center', 600, 'Verdana, sans-serif');
+  closeButton(c, x + w - 28, y + 28);
+}
+
+// Lock I up close: the wheel dial big enough to turn by hand.
+function drawWheelCloseup(c, s) {
+  c.fillStyle = 'rgba(6,10,18,0.74)';
+  c.fillRect(0, 0, PANEL_X, BAR_Y);
+  const x = 230, y = 64, w = 540, h = 512;
+  rr(c, x, y, w, h, 18);
+  const g = c.createLinearGradient(x, y, x + w, y + h);
+  g.addColorStop(0, '#2c3850'); g.addColorStop(1, '#182136');
+  c.fillStyle = g; c.fill();
+  c.strokeStyle = GOLD; c.lineWidth = 4; c.stroke();
+  text(c, 'LOCK I — THE WHEEL DOOR', x + w / 2, y + 36, 26, GOLD_HI, 'center');
+  text(c, 'the wind-rose in the floor reads north, east, south', x + w / 2, y + 64, 15, INK, 'center', 600, 'Verdana, sans-serif');
+  const cx = x + w / 2, cy = y + 248, rad = 128;
+  circ(c, cx, cy, rad + 34); c.fillStyle = '#141c2a'; c.fill();
+  c.strokeStyle = '#3a4a61'; c.lineWidth = 4; c.stroke();
+  c.fillStyle = '#93a5bc';
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    circ(c, cx + Math.cos(a) * (rad + 22), cy + Math.sin(a) * (rad + 22), 5); c.fill();
+  }
+  c.strokeStyle = '#c8d2e0'; c.lineWidth = 17;
+  circ(c, cx, cy, rad - 26); c.stroke();
+  c.strokeStyle = 'rgba(70,88,110,0.8)'; c.lineWidth = 6;
+  circ(c, cx, cy, rad - 40); c.stroke();
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + 0.2;
+    c.strokeStyle = '#c8d2e0'; c.lineWidth = 13;
+    line(c, cx, cy, cx + Math.cos(a) * (rad - 26), cy + Math.sin(a) * (rad - 26));
+  }
+  circ(c, cx, cy, 34); c.fillStyle = GOLD; c.fill();
+  c.strokeStyle = '#7c5a24'; c.lineWidth = 4; c.stroke();
+  circ(c, cx, cy, 15); c.fillStyle = '#7c5a24'; c.fill();
+  const pts = [['N', 0, -1], ['E', 1, 0], ['S', 0, 1], ['W', -1, 0]];
+  for (const [p, dx, dy] of pts) {
+    const px = cx + dx * (rad + 4), py = cy + dy * (rad + 4);
+    const lit = s.windInput.includes(p);
+    circ(c, px, py, 34);
+    c.fillStyle = lit ? '#3f7d3a' : '#141d2c'; c.fill();
+    c.strokeStyle = lit ? '#a8e69a' : GOLD; c.lineWidth = 4; c.stroke();
+    text(c, p, px, py + 1, 34, lit ? '#eaffdf' : GOLD_HI, 'center');
+  }
+  // Sequence progress along the bottom.
+  ['N', 'E', 'S'].forEach((p, i) => {
+    const px = cx - 92 + i * 92, py = y + h - 54;
+    const done = s.windInput.length > i;
+    circ(c, px, py, 22);
+    c.fillStyle = done ? '#1e4426' : '#202a3e'; c.fill();
+    c.strokeStyle = done ? '#57d98a' : GOLD; c.lineWidth = 3; c.stroke();
+    text(c, done ? '✓' : p, px, py + 1, 22, done ? '#a8e69a' : GOLD_HI, 'center');
+    if (i < 2) text(c, '→', px + 46, py, 22, INK, 'center');
+  });
+  text(c, 'turn the points in order · Esc to step back', cx, y + h - 14, 13.5, INK, 'center', 600, 'Verdana, sans-serif');
+  closeButton(c, x + w - 28, y + 28);
+}
+
 function drawEscaped(c, s) {
   if (!s.escaped) return;
   const x = 196, y = 470;
@@ -761,9 +1215,13 @@ export function draw(c, s, t = 0) {
   drawShelfAndDesk(c, s, t);
   drawSafe(c, s, t);
   drawBellAndWinch(c, s, t);
+  drawKeeper(c, s, t);
+  drawForeground(c, s, t);
   drawPanel(c, s);
   drawInventory(c, s);
   if (s.focus === 'safe' && !s.safeOpen) drawSafeCloseup(c, s, t);
+  if (s.focus === 'winch') drawWinchCloseup(c, s, t);
+  if (s.focus === 'wheel' && !s.drawerOpen) drawWheelCloseup(c, s);
   if (s.focus === 'note') drawJournal(c, s);
   drawEscaped(c, s);
 }
@@ -787,11 +1245,28 @@ export function hotspots(s) {
     spots.push({ id: 'close', x: 0, y: 0, w: PANEL_X, h: BAR_Y });
     return spots;
   }
-  spots.push({ id: 'examine:cat', x: 812, y: 508, w: 96, h: 52 });
+  if (s.focus === 'winch') {
+    spots.push({ id: 'close', x: 160 + 680 - 48, y: 64 + 8, w: 40, h: 40 });
+    spots.push({ id: 'bell', x: 700, y: 462, w: 124, h: 104 });
+    spots.push({ id: 'chain', x: 600, y: 130, w: 120, h: 330 });
+    spots.push({ id: 'close', x: 0, y: 0, w: PANEL_X, h: BAR_Y });
+    return spots;
+  }
+  if (s.focus === 'wheel' && !s.drawerOpen) {
+    spots.push({ id: 'close', x: 230 + 540 - 48, y: 64 + 8, w: 40, h: 40 });
+    spots.push({ id: 'wheel:N', x: 464, y: 144, w: 72, h: 72 });
+    spots.push({ id: 'wheel:E', x: 596, y: 276, w: 72, h: 72 });
+    spots.push({ id: 'wheel:S', x: 464, y: 408, w: 72, h: 72 });
+    spots.push({ id: 'wheel:W', x: 332, y: 276, w: 72, h: 72 });
+    spots.push({ id: 'close', x: 0, y: 0, w: PANEL_X, h: BAR_Y });
+    return spots;
+  }
+  spots.push({ id: 'examine:cat', x: 824, y: 452, w: 82, h: 104 });
+  spots.push({ id: 'examine:keeper', x: 898, y: 276, w: 108, h: 358 });
   spots.push({ id: 'examine:clock', x: 252, y: 32, w: 84, h: 84 });
   spots.push({ id: 'examine:map', x: 444, y: 282, w: 84, h: 104 });
   spots.push({ id: 'examine:books', x: 482, y: 196, w: 52, h: 66 });
-  spots.push({ id: 'examine:barrel', x: 892, y: 508, w: 70, h: 100 });
+  spots.push({ id: 'examine:barrel', x: 796, y: 514, w: 34, h: 90 });
   spots.push({ id: 'examine:chart', x: 292, y: 406, w: 126, h: 40 });
   spots.push({ id: 'examine:telescope', x: 690, y: 322, w: 96, h: 44 });
   // Wheel dial compass points.

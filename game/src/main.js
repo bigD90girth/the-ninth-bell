@@ -64,6 +64,7 @@ const sfx = {
   buzz() { tone(150, 0.4, 0.16, 'sawtooth', 110); },
   safe() { noise(0.3, 0.2, 500); tone(392, 0.4, 0.1); tone(587, 0.5, 0.1); tone(784, 0.7, 0.09); },
   clunk() { noise(0.22, 0.3, 300); tone(98, 0.35, 0.22, 'triangle', 65); },
+  lean() { noise(0.18, 0.12, 1100); tone(330, 0.22, 0.06, 'triangle', 440); },
   chain(long) { noise(long ? 0.7 : 0.3, 0.2, 1600); tone(long ? 196 : 262, 0.4, 0.1, 'triangle'); },
   bell() {
     // Hum, prime, tierce, quint, nominal — a real bell's recipe.
@@ -89,7 +90,10 @@ function act(id) {
     mistakes: state.mistakes, wind: state.windInput.length,
     chain: state.chainInput.length,
   };
-  if (id.startsWith('wheel:')) turnWheel(state, id.slice(6));
+  if (id.startsWith('wheel:')) {
+    turnWheel(state, id.slice(6));
+    if (state.drawerOpen && state.focus === 'wheel') state.focus = null;
+  }
   else if (id.startsWith('bottle:')) { const i = Number(id.slice(7)); touchBottle(state, i); sfx.bottle(i); }
   else if (id.startsWith('key:')) {
     const d = id.slice(4);
@@ -107,16 +111,32 @@ function act(id) {
     else if (!state.drawerOpen) state.message = 'The keypad is dark. Something must power this room first.';
     else state.focus = 'safe';
   } else if (id === 'close') state.focus = null;
-  else if (id === 'winch') fitGear(state);
-  else if (id === 'bell') strikeBell(state, elapsedNow());
+  else if (id === 'winch') {
+    // First click seats the gear; once it is fitted, leaning in opens
+    // the close-up where the chain and hammer work at arm's length.
+    if (state.gearFitted) {
+      state.focus = 'winch';
+      state.message = state.chainReady
+        ? 'The bell hangs cocked. Strike it.'
+        : 'Up close: tap the chain, tap again, then hold. Short, short, long.';
+      sfx.lean();
+    } else fitGear(state);
+  } else if (id === 'bell') {
+    strikeBell(state, elapsedNow());
+    if (state.escaped) state.focus = null;
+  }
   else if (id === 'desk') {
     state.message = state.drawerOpen
       ? "The keeper's desk: chart, cold tea, and a note about short, short, long."
       : 'A locked desk drawer. The wheel door must release it.';
   } else if (id === 'door') {
-    state.message = state.drawerOpen
-      ? 'The wheel door is spent — its bolts held the desk drawer, not your freedom.'
-      : 'Turn the wheel to the wind-rose points carved in the floor: N, then E, then S.';
+    if (state.drawerOpen) {
+      state.message = 'The wheel door is spent — its bolts held the desk drawer, not your freedom.';
+    } else {
+      state.focus = 'wheel';
+      state.message = 'The wheel dial, up close. The floor carving reads N, then E, then S.';
+      sfx.lean();
+    }
   } else if (id === 'window') {
     state.message = state.escaped
       ? 'The rescue rope hangs past the sill. Down you go.'

@@ -54,7 +54,7 @@ export function newGame() {
     hintLevel: 0,
     mistakes: 0,
     message: 'Find a way out before dawn. Start with the wheel door.',
-    focus: null, // 'safe' | 'note' | null
+    focus: null, // 'safe' | 'note' | 'winch' | 'wheel' | null
     examined: [],
     grade: null,
   };
@@ -266,9 +266,10 @@ export function shotState(name) {
   return s;
 }
 
-// --- Examining the room: seven props tell the keeper's story.
+// --- Examining the room: eight props tell the keeper's story.
 export const EXAMINABLES = {
-  cat: 'Moth the tower cat opens one eye, judges you, and sleeps on.',
+  keeper: 'The keeper himself, lantern in hand. He points at whichever lock is next and says nothing.',
+  cat: 'Moth the tower cat sits up, wide awake, and watches the keeper\'s lantern.',
   clock: 'Five to nine. The ninth bell is due, and the keeper is not here to ring it.',
   map: 'The harbour chart: reef, channel, and a red ring round this tower.',
   books: 'Tide tables, a signal-flag codebook, and a novel with the last page torn out.',
@@ -282,7 +283,7 @@ export function examine(state, id) {
   if (!line) return state;
   if (!state.examined.includes(id)) {
     state.examined.push(id);
-    log(state, `Examined: ${id} (${state.examined.length}/7)`);
+    log(state, `Examined: ${id} (${state.examined.length}/8)`);
   }
   return say(state, line);
 }
