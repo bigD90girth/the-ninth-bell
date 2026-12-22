@@ -3,10 +3,12 @@
 // speak before dawn. Lock I is the wheel door and the wind-rose
 // carved in the floor; Lock II is the wall safe whose code the
 // signal bottles spell; Lock III is the bell gear, the chain pulled
-// short-short-long, and one strike of the hammer. Every lock changes
-// the room itself: the lamp catches, the safe breathes green light,
-// the gear seats on the winch, and at the end the bell swings over a
-// dawn harbour with the rescue rope past the window.
+// short-short-long, then three hammer strikes timed to the swinging
+// bell — each true hit builds the resonance and pulls dawn up in
+// stages — and a five-pull climb up the rescue rope. Every lock
+// changes the room itself: the lamp catches, the safe breathes green
+// light, the gear seats on the winch, and at the end the keeper
+// climbs past the window into a dawn harbour, cat and all.
 //
 // The game is this directory's game/ folder: plain static files a
 // desktop browser loads offline (game/index.html plus its ES modules,

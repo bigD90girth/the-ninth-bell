@@ -11,11 +11,34 @@
 //   Lock III the bell gear    — fit the gear, pull short-short-long,
 //                               then strike the ninth bell
 //
-// Solve all three and dawn comes up over the harbour with the rope.
+// Lock III is the long one: gear, chain rhythm, then three hammer
+// strikes timed to the swinging bell. Each true strike builds the
+// resonance and pulls dawn up over the harbour in stages. On the
+// third the rescue rope drops, and you still have to climb it —
+// five pulls, keeper and Moth and all — before you are out.
 
 export const WIND_SEQUENCE = ['N', 'E', 'S'];
 export const SAFE_CODE = '4179';
 export const CHAIN_SEQUENCE = ['short', 'short', 'long'];
+// Timed strikes: hit the bell as it crosses the centre of its swing.
+// The window narrows as the resonance builds.
+export const STRIKE_WINDOWS = [0.42, 0.36, 0.30];
+export const RESONANCE_GOAL = 3;
+export const CLIMB_PULLS = 5;
+// Three brass stars the keeper hid around the room. Pure collectible:
+// find all three and the log says so, nothing else changes.
+export const STARS = {
+  rose: 'A brass star set into the wind-rose, worn smooth by boots.',
+  shelf: 'A brass star behind the signal bottles, green with age.',
+  crate: "A brass star under Moth's crate. She knew it was there.",
+};
+
+// Where the bell is in its swing at time t (ms): -1..1, 0 at centre.
+// The renderer draws from this and the strike timing judges by it, so
+// what you see is exactly what you are timed on.
+export function swingPosition(tMs) {
+  return Math.sin(tMs * 0.0026 + 1.1);
+}
 
 export const ITEMS = {
   key: { name: 'Bronze Key', blurb: 'Warm from the drawer. It fits the winch housing.' },
@@ -46,7 +69,10 @@ export function newGame() {
     chainReady: false,
     bellStruck: false,
     bellSwing: 0,
+    resonance: 0,
     dawn: 0,
+    ropeDropped: false,
+    climb: 0,
     // Shared
     inventory: [],
     selected: null,
@@ -56,6 +82,7 @@ export function newGame() {
     message: 'Find a way out before dawn. Start with the wheel door.',
     focus: null, // 'safe' | 'note' | 'winch' | 'wheel' | null
     examined: [],
+    stars: [],
     grade: null,
   };
 }
@@ -174,23 +201,64 @@ export function pullChain(state, kind) {
   }
   state.chainReady = true;
   log(state, 'Chain pulled: short, short, long');
-  return say(state, 'The great bell hangs cocked, humming. One strike will wake the harbour.');
+  return say(state, 'The bell is swinging. Strike it as it crosses the centre — three true hits and it speaks.');
 }
 
-// --- Lock IIIc: strike the bell with the hammer.
-export function strikeBell(state, nowSeconds = 0) {
+// --- Lock IIIc: three hammer strikes timed to the swing. `timing`
+// is the bell's swing position (-1..1) at the moment of the strike;
+// near the centre is a true hit. Each hit builds resonance and dawn.
+export function strikeBell(state, nowSeconds = 0, timing = 0) {
   if (state.escaped) return state;
+  if (state.ropeDropped) return say(state, 'The bell has spoken. The rope is waiting — climb.');
   if (!state.chainReady) return say(state, 'The bell is too low and slack to sing. Work the winch first.');
   if (!state.inventory.includes('hammer')) return say(state, 'You need the bell hammer for this.');
+  const window = STRIKE_WINDOWS[Math.min(state.resonance, STRIKE_WINDOWS.length - 1)];
+  if (Math.abs(timing) > window) {
+    state.mistakes += 1;
+    return say(state, timing < 0
+      ? 'Too early — the hammer glances off. Wait for the bell to cross the centre.'
+      : 'Too late — the bell has swung past. Catch it crossing the centre.');
+  }
+  state.resonance += 1;
+  state.bellSwing = state.resonance / RESONANCE_GOAL;
+  state.dawn = state.resonance / RESONANCE_GOAL;
+  if (state.resonance < RESONANCE_GOAL) {
+    log(state, `Resonance ${state.resonance}/3 — dawn is coming`);
+    return say(state, state.resonance === 1
+      ? 'A true hit. The note rolls out over the water and the sky pales. Two more.'
+      : 'The bell is singing now, swinging wide, gold light spilling in. One more true hit.');
+  }
   state.bellStruck = true;
-  state.grade = gradeFor(nowSeconds, state.mistakes);
+  state.ropeDropped = true;
+  log(state, 'Lock III open: the ninth bell');
+  log(state, 'Rescue rope away — climb!');
+  return say(state, 'The ninth bell speaks. Dawn floods the room and a rope drops past the window. Climb!');
+}
+
+// --- The climb: five pulls up the rescue rope, Moth on your shoulder.
+export function climbRope(state, nowSeconds = 0) {
+  if (state.escaped) return state;
+  if (!state.ropeDropped) return say(state, 'No rope yet. The bell has to speak first.');
+  state.climb = Math.min(CLIMB_PULLS, state.climb + 1);
+  if (state.climb < CLIMB_PULLS) {
+    return say(state, `Hand over hand, Moth clinging to your shoulder. ${state.climb * 20}% up — keep climbing.`);
+  }
   state.escaped = true;
   state.escapeTime = nowSeconds;
-  state.bellSwing = 1;
-  state.dawn = 1;
-  log(state, 'Lock III open: the ninth bell');
-  log(state, 'ESCAPED — rescue rope away');
-  return say(state, 'The ninth bell speaks. Dawn breaks, a rope drops past the window. You are out.');
+  state.grade = gradeFor(nowSeconds, state.mistakes);
+  log(state, 'ESCAPED — over the sill at dawn');
+  return say(state, 'Over the sill into the dawn, keeper and Moth with you. You are out.');
+}
+
+export function collectStar(state, id) {
+  const line = STARS[id];
+  if (!line) return state;
+  if (!state.stars.includes(id)) {
+    state.stars.push(id);
+    log(state, `Brass star found (${state.stars.length}/3)`);
+    if (state.stars.length === 3) log(state, 'All three brass stars');
+  }
+  return say(state, line);
 }
 
 export function selectItem(state, item) {
@@ -200,12 +268,12 @@ export function selectItem(state, item) {
   return say(state, def ? `${def.name} — ${def.blurb}` : '');
 }
 
-export function useSelectedOn(state, target, nowSeconds = 0) {
+export function useSelectedOn(state, target, nowSeconds = 0, timing = 0) {
   if (target === 'winch' && (state.selected === 'gear' || state.selected === 'key' || !state.selected)) {
     return fitGear(state);
   }
   if (target === 'bell' && (state.selected === 'hammer' || !state.selected)) {
-    return strikeBell(state, nowSeconds);
+    return strikeBell(state, nowSeconds, timing);
   }
   if (target === 'chain') return say(state, 'Take hold of the chain: tap for a short pull, hold for a long one.');
   return say(state, 'Nothing happens. The room keeps its counsel.');
@@ -215,10 +283,20 @@ const HINTS = [
   'The floor carving by the door is not decoration. Turn the wheel to its points, in order.',
   'Light every signal bottle on the shelf, then read their labels left to right.',
   'Fit the gear to the winch, pull the chain the way the note says, then strike the bell.',
-  'Short, short, long. Tap the chain twice, then hold it. Then the hammer.',
+  'Short, short, long. Tap the chain twice, then hold it. Then time the hammer to the swing.',
 ];
 
 export function hint(state) {
+  if (state.ropeDropped && !state.escaped) {
+    state.hintLevel += 1;
+    log(state, 'Hint taken');
+    return say(state, 'Click the rope (or press Space) five times. Hand over hand, all the way up.');
+  }
+  if (state.chainReady && !state.ropeDropped) {
+    state.hintLevel += 1;
+    log(state, 'Hint taken');
+    return say(state, 'Strike the bell as it crosses the centre of its swing. Three true hits build the resonance.');
+  }
   const stage = Math.min(lockStage(state), HINTS.length - 1);
   state.hintLevel += 1;
   log(state, 'Hint taken');
@@ -238,38 +316,53 @@ export function shotState(name) {
   const s = newGame();
   s.elapsed = 214;
   const look = (...ids) => { for (const id of ids) examine(s, id); };
-  if (name === 'cover') {
-    look('keeper', 'cat', 'clock', 'map', 'books');
+  const throughSafe = () => {
     turnWheel(s, 'N'); turnWheel(s, 'E'); turnWheel(s, 'S');
     touchBottle(s, 0); touchBottle(s, 1); touchBottle(s, 2); touchBottle(s, 3);
     for (const d of SAFE_CODE) pressKeypad(s, d);
+  };
+  const cockBell = () => {
+    fitGear(s);
+    pullChain(s, 'short'); pullChain(s, 'short'); pullChain(s, 'long');
+  };
+  if (name === 'cover') {
+    // Mid-climax: bell swinging wide at resonance 2, dawn half up,
+    // locks I and II open, Lock III live, inventory full.
+    look('keeper', 'cat', 'clock', 'map', 'books');
+    throughSafe();
+    collectStar(s, 'rose'); collectStar(s, 'shelf');
+    cockBell();
+    strikeBell(s, 214, 0);
+    strikeBell(s, 214, 0.05);
     s.focus = null;
-    s.message = 'Safe open, gear and hammer in hand. The winch is next.';
+    s.message = 'Two true hits — the bell is singing and dawn is coming. One more, on the centre.';
   } else if (name === 'keypad') {
     look('keeper', 'cat', 'clock');
     turnWheel(s, 'N'); turnWheel(s, 'E'); turnWheel(s, 'S');
     touchBottle(s, 0); touchBottle(s, 1); touchBottle(s, 2); touchBottle(s, 3);
     pressKeypad(s, '4'); pressKeypad(s, '1');
+    collectStar(s, 'rose');
     s.focus = 'safe';
     s.message = 'Keypad: ●●○○ — the bottles spell the rest.';
   } else if (name === 'winch') {
+    // The swing close-up: resonance 1 banked, strike window live.
     look('keeper', 'cat', 'clock', 'map', 'books', 'barrel');
-    turnWheel(s, 'N'); turnWheel(s, 'E'); turnWheel(s, 'S');
-    touchBottle(s, 0); touchBottle(s, 1); touchBottle(s, 2); touchBottle(s, 3);
-    for (const d of SAFE_CODE) pressKeypad(s, d);
-    fitGear(s);
-    pullChain(s, 'short'); pullChain(s, 'short');
+    throughSafe();
+    collectStar(s, 'rose'); collectStar(s, 'shelf');
+    cockBell();
+    strikeBell(s, 214, 0);
     s.focus = 'winch';
-    s.message = 'Short, short... one long pull, then strike.';
+    s.message = 'Resonance 1 of 3. Strike as the bell crosses the green.';
   } else if (name === 'dawn') {
+    // Full dawn, rope down, three pulls up the climb with Moth aboard.
     look('keeper', 'cat', 'clock', 'map', 'books', 'barrel', 'chart', 'telescope');
-    turnWheel(s, 'N'); turnWheel(s, 'E'); turnWheel(s, 'S');
-    touchBottle(s, 0); touchBottle(s, 1); touchBottle(s, 2); touchBottle(s, 3);
-    for (const d of SAFE_CODE) pressKeypad(s, d);
-    fitGear(s);
-    pullChain(s, 'short'); pullChain(s, 'short'); pullChain(s, 'long');
-    strikeBell(s, 581);
+    throughSafe();
+    collectStar(s, 'rose'); collectStar(s, 'shelf'); collectStar(s, 'crate');
+    cockBell();
+    strikeBell(s, 581, 0); strikeBell(s, 581, 0); strikeBell(s, 581, 0);
+    climbRope(s, 581); climbRope(s, 581); climbRope(s, 581);
     s.elapsed = 581;
+    s.message = 'Hand over hand into the dawn — 60% up, Moth on your shoulder.';
   }
   return s;
 }
@@ -305,7 +398,7 @@ export function journalPages(state) {
     pages.push('Page two — "Bottles on the shelf, green to pink. Read the labels and the safe will listen. Four numbers, no more."');
   }
   if (state.safeOpen) {
-    pages.push('Page three — "Gear on the winch, chain short, short, long, then strike her true. She has never once failed to answer."');
+    pages.push('Page three — "Gear on the winch, chain short, short, long, then strike her as she crosses centre, three times true. She has never once failed to answer."');
   }
   if (state.escaped) {
     pages.push('Last page — "If you are reading this at dawn, the bell did its work. Mind Moth. She owns the tower."');

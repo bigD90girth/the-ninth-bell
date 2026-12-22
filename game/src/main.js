@@ -1,8 +1,9 @@
 // THE NINTH BELL — input, sound and the game loop. All puzzle rules
 // live in state.js; all drawing lives in render.js.
 import {
-  clearKeypad, examine, fitGear, hint, newGame, pressKeypad, pullChain,
-  selectItem, shotState, strikeBell, touchBottle, turnWheel,
+  clearKeypad, climbRope, collectStar, examine, fitGear, hint, newGame,
+  pressKeypad, pullChain, selectItem, shotState, strikeBell, swingPosition,
+  touchBottle, turnWheel,
 } from './state.js';
 import { H, W, draw, hitTest } from './render.js';
 
@@ -66,13 +67,17 @@ const sfx = {
   clunk() { noise(0.22, 0.3, 300); tone(98, 0.35, 0.22, 'triangle', 65); },
   lean() { noise(0.18, 0.12, 1100); tone(330, 0.22, 0.06, 'triangle', 440); },
   chain(long) { noise(long ? 0.7 : 0.3, 0.2, 1600); tone(long ? 196 : 262, 0.4, 0.1, 'triangle'); },
-  bell() {
+  bell(resonance = 3) {
     // Hum, prime, tierce, quint, nominal — a real bell's recipe.
+    // Each true strike rings higher and longer as the resonance builds.
+    const base = 164 + resonance * 24;
     for (const [mult, gain, dur] of [[0.5, 0.30, 6], [1, 0.34, 5], [1.19, 0.18, 3.5], [1.5, 0.12, 3], [2, 0.20, 4], [2.74, 0.07, 2]]) {
-      tone(196 * mult, dur, gain);
+      tone(base * mult, dur * (0.55 + resonance * 0.22), gain);
     }
     noise(0.25, 0.12, 2400);
   },
+  climb() { noise(0.3, 0.16, 900); tone(220, 0.22, 0.08, 'triangle', 330); },
+  star() { tone(1568, 0.35, 0.09); tone(2093, 0.5, 0.07); },
 };
 
 function elapsedNow() {
@@ -88,7 +93,8 @@ function act(id) {
     drawer: state.drawerOpen, safe: state.safeOpen,
     gear: state.gearFitted, escaped: state.escaped,
     mistakes: state.mistakes, wind: state.windInput.length,
-    chain: state.chainInput.length,
+    chain: state.chainInput.length, resonance: state.resonance,
+    climb: state.climb, stars: state.stars.length,
   };
   if (id.startsWith('wheel:')) {
     turnWheel(state, id.slice(6));
@@ -102,6 +108,8 @@ function act(id) {
     else { pressKeypad(state, d); sfx.key(); }
     if (state.safeOpen) state.focus = null;
   } else if (id.startsWith('examine:')) examine(state, id.slice(8));
+  else if (id.startsWith('star:')) collectStar(state, id.slice(5));
+  else if (id === 'rope') climbRope(state, elapsedNow());
   else if (id === 'item:note' && state.inventory.includes('note')) {
     state.focus = 'note';
     state.message = "The keeper's journal. A page for every lock you have opened.";
@@ -116,14 +124,17 @@ function act(id) {
     // the close-up where the chain and hammer work at arm's length.
     if (state.gearFitted) {
       state.focus = 'winch';
-      state.message = state.chainReady
-        ? 'The bell hangs cocked. Strike it.'
-        : 'Up close: tap the chain, tap again, then hold. Short, short, long.';
+      state.message = state.ropeDropped
+        ? 'The rope is down. Climb it.'
+        : state.chainReady
+          ? 'The bell is swinging. Strike as it crosses the green — three true hits.'
+          : 'Up close: tap the chain, tap again, then hold. Short, short, long.';
       sfx.lean();
     } else fitGear(state);
   } else if (id === 'bell') {
-    strikeBell(state, elapsedNow());
-    if (state.escaped) state.focus = null;
+    // Timed on the same swing the renderer draws.
+    strikeBell(state, elapsedNow(), swingPosition(performance.now()));
+    if (state.ropeDropped) state.focus = null;
   }
   else if (id === 'desk') {
     state.message = state.drawerOpen
@@ -138,16 +149,20 @@ function act(id) {
       sfx.lean();
     }
   } else if (id === 'window') {
-    state.message = state.escaped
-      ? 'The rescue rope hangs past the sill. Down you go.'
-      : 'Night sea, a lighthouse, one boat. Too far to shout. Ring for help instead.';
+    state.message = state.ropeDropped && !state.escaped
+      ? 'The rescue rope hangs past the sill. Click it and climb.'
+      : state.escaped
+        ? 'Dawn over the harbour. You made it out.'
+        : 'Night sea, a lighthouse, one boat. Too far to shout. Ring for help instead.';
   }
   if (state.drawerOpen && !before.drawer) sfx.drawer();
   else if (state.windInput.length > before.wind) sfx.bolt();
   if (state.safeOpen && !before.safe) sfx.safe();
   if (state.gearFitted && !before.gear) sfx.clunk();
+  if (state.resonance > before.resonance) sfx.bell(state.resonance);
+  if (state.climb > before.climb) sfx.climb();
+  if (state.stars.length > before.stars) sfx.star();
   if (state.escaped && !before.escaped) {
-    sfx.bell();
     try {
       const best = Number(localStorage.getItem('ninth-bell-best') || 0);
       if (!best || state.escapeTime < best) localStorage.setItem('ninth-bell-best', String(Math.round(state.escapeTime)));
@@ -209,7 +224,7 @@ window.addEventListener('keydown', (event) => {
   else if (k === 'e' || k === 'E') act('wheel:E');
   else if (k === 's' || k === 'S') act('wheel:S');
   else if (k === 'w' || k === 'W') act('wheel:W');
-  else if (k === ' ') { event.preventDefault(); act('bell'); }
+  else if (k === ' ') { event.preventDefault(); act(state.ropeDropped && !state.escaped ? 'rope' : 'bell'); }
 });
 
 function restart() {

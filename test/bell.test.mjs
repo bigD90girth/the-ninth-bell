@@ -2,9 +2,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  SAFE_CODE, clearKeypad, examine, fitGear, formatTime, gradeFor, hint, journalPages, locksSolved,
+  CLIMB_PULLS, SAFE_CODE, STRIKE_WINDOWS, clearKeypad, climbRope, collectStar,
+  examine, fitGear, formatTime, gradeFor, hint, journalPages, locksSolved,
   newGame, pressKeypad, pullChain, selectItem, shotState, strikeBell,
-  touchBottle, turnWheel,
+  swingPosition, touchBottle, turnWheel,
 } from '../game/src/state.js';
 import { hitTest, hotspots } from '../game/src/render.js';
 
@@ -78,18 +79,77 @@ test('lock III: gear needs the safe first, chain order matters', () => {
   assert.equal(s2.escaped, false, 'bell not cocked yet');
   pullChain(s2, 'long');
   assert.equal(s2.chainReady, true);
+  assert.equal(s2.resonance, 0);
 });
 
-test('full escape: strike after short-short-long, dawn and rope', () => {
+function cocked() {
   const s = throughLock2(newGame());
   fitGear(s);
   pullChain(s, 'short'); pullChain(s, 'short'); pullChain(s, 'long');
-  strikeBell(s, 581);
-  assert.equal(s.escaped, true);
+  return s;
+}
+
+test('timed strikes: off-centre misses cost, centre hits build resonance and dawn', () => {
+  const s = cocked();
+  strikeBell(s, 300, 0.9);
+  assert.equal(s.resonance, 0);
+  assert.equal(s.mistakes, 1);
+  assert.match(s.message, /Too late/);
+  strikeBell(s, 300, -0.9);
+  assert.match(s.message, /Too early/);
+  strikeBell(s, 300, STRIKE_WINDOWS[0]);
+  assert.equal(s.resonance, 1);
+  assert.ok(Math.abs(s.dawn - 1 / 3) < 1e-9);
+  // The window narrows: last hit's edge is now a miss.
+  strikeBell(s, 300, STRIKE_WINDOWS[0]);
+  assert.equal(s.resonance, 1);
+  strikeBell(s, 300, 0);
+  assert.equal(s.resonance, 2);
+  assert.ok(Math.abs(s.dawn - 2 / 3) < 1e-9);
+  assert.equal(s.ropeDropped, false);
+  strikeBell(s, 300, 0);
+  assert.equal(s.resonance, 3);
   assert.equal(s.dawn, 1);
+  assert.equal(s.ropeDropped, true);
+  assert.equal(s.escaped, false, 'rope down is not out yet');
+});
+
+test('rope climb: five pulls to escape, grade lands at the top', () => {
+  const s = cocked();
+  climbRope(s, 100);
+  assert.equal(s.climb, 0, 'no rope before the bell speaks');
+  strikeBell(s, 581, 0); strikeBell(s, 581, 0); strikeBell(s, 581, 0);
+  for (let i = 0; i < CLIMB_PULLS - 1; i++) climbRope(s, 581);
+  assert.equal(s.climb, 4);
+  assert.equal(s.escaped, false);
+  climbRope(s, 581);
+  assert.equal(s.escaped, true);
   assert.equal(s.escapeTime, 581);
   assert.equal(locksSolved(s), 3);
   assert.equal(formatTime(581), '09:41');
+  assert.ok(s.grade.startsWith('B'));
+});
+
+test('swing position is a bounded sine the timing can judge', () => {
+  for (let t = 0; t < 10000; t += 137) {
+    const v = swingPosition(t);
+    assert.ok(v >= -1 && v <= 1);
+  }
+  // Centre crossings exist and are hittable in every window.
+  let crossings = 0;
+  for (let t = 0; t < 5000; t += 16) if (Math.abs(swingPosition(t)) < 0.05) crossings++;
+  assert.ok(crossings > 5);
+});
+
+test('three brass stars collect once each and log the set', () => {
+  const s = newGame();
+  collectStar(s, 'rose'); collectStar(s, 'rose');
+  assert.equal(s.stars.length, 1);
+  collectStar(s, 'shelf'); collectStar(s, 'crate');
+  assert.equal(s.stars.length, 3);
+  assert.ok(s.log.some((l) => l.includes('All three brass stars')));
+  collectStar(s, 'nope');
+  assert.equal(s.stars.length, 3);
 });
 
 test('inventory selection and hints follow the current lock', () => {
@@ -114,12 +174,19 @@ test('screenshot states are real played states', () => {
   const keypad = shotState('keypad');
   assert.equal(keypad.focus, 'safe');
   assert.equal(keypad.keypadInput, '41');
+  assert.equal(cover.resonance, 2, 'cover is mid-climax');
+  assert.equal(cover.chainReady, true);
+  assert.equal(cover.stars.length, 2);
   const winch = shotState('winch');
   assert.equal(winch.gearFitted, true);
   assert.equal(winch.focus, 'winch');
-  assert.deepEqual(winch.chainInput, ['short', 'short']);
+  assert.deepEqual(winch.chainInput, ['short', 'short', 'long']);
+  assert.equal(winch.resonance, 1);
   const dawn = shotState('dawn');
-  assert.equal(dawn.escaped, true);
+  assert.equal(dawn.ropeDropped, true);
+  assert.equal(dawn.climb, 3, 'dawn shot is mid-climb');
+  assert.equal(dawn.dawn, 1);
+  assert.equal(dawn.stars.length, 3);
   // The HUD "seen" count tracks progression across the four states.
   assert.equal(keypad.examined.length, 3);
   assert.equal(cover.examined.length, 5);
@@ -148,11 +215,11 @@ test('winch close-up: chain, strike and close are clickable', () => {
   assert.equal(hitTest(s, 902, 514), 'bell', 'strike button');
   assert.equal(hitTest(s, 952, 92), 'close');
   assert.equal(hitTest(s, 60, 300), 'close', 'backdrop steps back');
-  // Pulling inside the close-up still walks the rhythm.
-  pullChain(s, 'long');
-  assert.equal(s.chainReady, true);
-  strikeBell(s, 400);
-  assert.equal(s.escaped, true);
+  // Striking inside the close-up still builds the resonance.
+  strikeBell(s, 400, 0);
+  assert.equal(s.resonance, 2);
+  strikeBell(s, 400, 0);
+  assert.equal(s.ropeDropped, true);
 });
 
 test('wheel close-up: big compass points turn the dial', () => {
@@ -195,4 +262,16 @@ test('full-bleed layout: HUD chips, clue card and inventory span the frame', () 
   assert.equal(hitTest(s, 214 + 4 * 148, 669), 'item:hammer');
   // The keeper stands in the right foreground, clear of the winch.
   assert.equal(hitTest(s, 818, 520), 'winch');
+});
+
+test('honest counts: 31 room hotspots, stars and rope clickable', () => {
+  const cover = shotState('cover');
+  assert.equal(hotspots(cover).length, 31);
+  assert.equal(hitTest(cover, 618, 578), 'star:rose');
+  assert.equal(hitTest(cover, 574, 232), 'star:shelf');
+  assert.equal(hitTest(cover, 1012, 580), 'star:crate');
+  const dawn = shotState('dawn');
+  assert.equal(hitTest(dawn, 1058, 300), 'rope');
+  assert.equal(hitTest(dawn, 640, 576), 'rope', 'climb pill');
+  assert.equal(Object.keys(cover.inventory).length, 5);
 });

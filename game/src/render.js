@@ -3,7 +3,7 @@
 // desk, and the great bronze bell under its beam, with the title,
 // lock chips and clue log as overlays on the wall. The room itself
 // is the progress bar — lamp, safe-light, gear, dawn.
-import { ITEMS, formatTime, journalPages, lockStage, locksSolved } from './state.js';
+import { ITEMS, STRIKE_WINDOWS, formatTime, journalPages, lockStage, locksSolved, swingPosition } from './state.js';
 
 export const W = 1280;
 export const H = 720;
@@ -39,12 +39,33 @@ function rng(seed) {
   return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; };
 }
 
+// Blend two hex colours: dawn is a dial, not a switch, so the whole
+// room warms up in stages as the resonance builds.
+function mix(a, b, t) {
+  const pa = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16));
+  const pb = [1, 3, 5].map((i) => parseInt(b.slice(i, i + 2), 16));
+  const m = pa.map((v, i) => Math.round(v + (pb[i] - v) * Math.min(1, Math.max(0, t))));
+  return `rgb(${m[0]},${m[1]},${m[2]})`;
+}
+function drawStarShape(c, x, y, r, fill, stroke) {
+  c.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i / 10) * Math.PI * 2;
+    const rad = i % 2 === 0 ? r : r * 0.45;
+    const px = x + Math.cos(a) * rad, py = y + Math.sin(a) * rad;
+    if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+  }
+  c.closePath();
+  c.fillStyle = fill; c.fill();
+  if (stroke) { c.strokeStyle = stroke; c.lineWidth = 2; c.stroke(); }
+}
+
 function drawWall(c, s, t) {
   const dawn = s.dawn;
   const g = c.createLinearGradient(0, 0, 0, BAR_Y);
-  g.addColorStop(0, dawn ? '#3d3a4e' : '#232c3d');
-  g.addColorStop(0.55, dawn ? '#54465a' : '#2e3850');
-  g.addColorStop(1, dawn ? '#5e4a3e' : '#1c2436');
+  g.addColorStop(0, mix('#232c3d', '#3d3a4e', dawn));
+  g.addColorStop(0.55, mix('#2e3850', '#54465a', dawn));
+  g.addColorStop(1, mix('#1c2436', '#5e4a3e', dawn));
   c.fillStyle = g;
   c.fillRect(0, 0, W, BAR_Y);
   // Stone courses of the round tower, curving with perspective rows.
@@ -72,15 +93,15 @@ function drawWall(c, s, t) {
   line(c, 96, 64, 96, 512); line(c, W - 96, 64, W - 96, 512); line(c, 96, 64, W - 96, 64);
   // Floor: wide planks running to the viewer, warm where the lamp is.
   const fg = c.createLinearGradient(0, 500, 0, BAR_Y);
-  fg.addColorStop(0, dawn ? '#6e4e2e' : '#4d3520');
-  fg.addColorStop(1, dawn ? '#7c5a34' : '#33220f');
+  fg.addColorStop(0, mix('#4d3520', '#7c5a34', dawn));
+  fg.addColorStop(1, mix('#33220f', '#8a683c', dawn));
   c.fillStyle = fg;
   c.fillRect(0, 512, W, BAR_Y - 512);
   c.strokeStyle = 'rgba(0,0,0,0.45)';
   for (let i = 0; i <= 12; i++) line(c, i * 118 - 60, BAR_Y, 520 + i * 22, 512);
   for (let i = 0; i < 4; i++) line(c, 0, 540 + i * 28, W, 534 + i * 28);
   // Rug under the bell.
-  c.fillStyle = dawn ? '#7e3b3b' : '#5e2b33';
+  c.fillStyle = mix('#5e2b33', '#8a4440', dawn);
   c.beginPath(); c.ellipse(905, 592, 245, 34, 0, 0, Math.PI * 2); c.fill();
   c.strokeStyle = GOLD; c.lineWidth = 3;
   c.beginPath(); c.ellipse(905, 592, 224, 27, 0, 0, Math.PI * 2); c.stroke();
@@ -93,12 +114,21 @@ function drawWall(c, s, t) {
     c.fillStyle = lg;
     c.fillRect(0, 0, W, BAR_Y);
   }
-  if (dawn) {
+  if (dawn > 0.02) {
+    // Gold flood through the arch, stronger with every true strike,
+    // with two light shafts raking across the floor.
     const dg = c.createLinearGradient(760, 0, W, BAR_Y);
-    dg.addColorStop(0, 'rgba(255,190,90,0.42)');
-    dg.addColorStop(1, 'rgba(255,140,60,0.05)');
+    dg.addColorStop(0, `rgba(255,190,90,${0.32 * dawn})`);
+    dg.addColorStop(1, `rgba(255,140,60,${0.06 * dawn})`);
     c.fillStyle = dg;
     c.fillRect(0, 0, W, BAR_Y);
+    c.fillStyle = `rgba(255,214,130,${0.11 * dawn})`;
+    c.beginPath();
+    c.moveTo(830, 120); c.lineTo(1010, 96); c.lineTo(760, BAR_Y); c.lineTo(520, BAR_Y);
+    c.closePath(); c.fill();
+    c.beginPath();
+    c.moveTo(1040, 110); c.lineTo(1100, 160); c.lineTo(960, BAR_Y); c.lineTo(800, BAR_Y);
+    c.closePath(); c.fill();
   }
   void t;
 }
@@ -116,34 +146,40 @@ function drawWindow(c, s, t) {
   c.closePath();
   c.clip();
   const sky = c.createLinearGradient(0, y, 0, y + h);
-  if (s.dawn) { sky.addColorStop(0, '#7fb2d9'); sky.addColorStop(0.55, '#f7c873'); sky.addColorStop(1, '#ff9d5c'); }
-  else { sky.addColorStop(0, '#0a1630'); sky.addColorStop(0.6, '#16305c'); sky.addColorStop(1, '#1d4a6e'); }
+  sky.addColorStop(0, mix('#0a1630', '#7fb2d9', s.dawn));
+  sky.addColorStop(0.55, mix('#16305c', '#f7c873', s.dawn));
+  sky.addColorStop(1, mix('#1d4a6e', '#ff9d5c', s.dawn));
   c.fillStyle = sky;
   c.fillRect(x, y, w, h);
   const r = rng(41);
-  if (!s.dawn) {
+  if (s.dawn < 0.98) {
     c.fillStyle = '#fff6d8';
-    for (let i = 0; i < 70; i++) { c.globalAlpha = 0.35 + r() * 0.65; c.fillRect(x + r() * w, y + r() * 170, 2, 2); }
-    c.globalAlpha = 1;
+    for (let i = 0; i < 70; i++) { c.globalAlpha = (0.35 + r() * 0.65) * (1 - s.dawn); c.fillRect(x + r() * w, y + r() * 170, 2, 2); }
+    c.globalAlpha = 1 - s.dawn * 0.85;
     circ(c, x + 178, y + 62, 25); c.fillStyle = '#f7ecc4'; c.fill();
-    circ(c, x + 166, y + 54, 22); c.fillStyle = '#10264c'; c.fill();
-  } else {
-    circ(c, x + 120, y + 196, 34); c.fillStyle = '#fff3b0'; c.fill();
-    circ(c, x + 120, y + 196, 52); c.fillStyle = 'rgba(255,220,130,0.35)'; c.fill();
+    circ(c, x + 166, y + 54, 22); c.fillStyle = mix('#10264c', '#8fb8d9', s.dawn); c.fill();
+    c.globalAlpha = 1;
+  }
+  if (s.dawn > 0.05) {
+    // The sun climbs as the resonance builds: a rim at the first
+    // strike, clear of the sea by the third.
+    const sunY = y + 252 - s.dawn * 86;
+    circ(c, x + 120, sunY, 56); c.fillStyle = `rgba(255,220,130,${0.38 * s.dawn})`; c.fill();
+    circ(c, x + 120, sunY, 34); c.fillStyle = '#fff3b0'; c.fill();
   }
   // Sea with moon / dawn glitter.
-  c.fillStyle = s.dawn ? '#3e7ea6' : '#123a5e';
+  c.fillStyle = mix('#123a5e', '#3e7ea6', s.dawn);
   c.fillRect(x, y + 205, w, h - 205);
   const r2 = rng(7);
   for (let i = 0; i < 60; i++) {
-    c.fillStyle = s.dawn ? 'rgba(255,214,140,0.8)' : 'rgba(190,220,255,0.55)';
+    c.fillStyle = s.dawn > 0.5 ? 'rgba(255,214,140,0.8)' : 'rgba(190,220,255,0.55)';
     const yy = y + 212 + r2() * 82;
     c.fillRect(x + 20 + r2() * (w - 60), yy, 8 + r2() * 26, 2);
   }
   // Distant lighthouse + sweeping beam, a harbour boat.
   c.fillStyle = '#0d1b2e';
   c.fillRect(x + 18, y + 150, 16, 62);
-  c.fillStyle = s.dawn ? '#e8e2d0' : '#c9d4e2';
+  c.fillStyle = mix('#c9d4e2', '#e8e2d0', s.dawn);
   c.fillRect(x + 18, y + 166, 16, 10); c.fillRect(x + 18, y + 186, 16, 10);
   const beamA = Math.sin(t * 0.0006) * 0.5;
   c.save();
@@ -161,10 +197,11 @@ function drawWindow(c, s, t) {
   c.closePath(); c.fill();
   c.fillRect(x + 164, y + 224, 4, 28);
   c.beginPath(); c.moveTo(x + 168, y + 226); c.lineTo(x + 168, y + 250); c.lineTo(x + 190, y + 250); c.closePath();
-  c.fillStyle = s.dawn ? '#fff6e0' : '#9fb6cc'; c.fill();
-  if (!s.dawn) {
-    // Rain needling the glass, slanting in off the sea.
-    c.strokeStyle = 'rgba(190,220,255,0.4)';
+  c.fillStyle = mix('#9fb6cc', '#fff6e0', s.dawn); c.fill();
+  if (s.dawn < 0.9) {
+    // Rain needling the glass, slanting in off the sea, easing off
+    // as dawn comes up.
+    c.strokeStyle = `rgba(190,220,255,${0.4 * (1 - s.dawn)})`;
     c.lineWidth = 2;
     for (let i = 0; i < 30; i++) {
       const rx = x + ((i * 67 + t * 0.06) % (w + 40)) - 20;
@@ -172,13 +209,15 @@ function drawWindow(c, s, t) {
       line(c, rx, ry, rx - 7, ry + 20);
     }
   }
-  if (s.escaped) {
-    // Rescue rope dropped past the window, with a loop and a lantern.
-    c.strokeStyle = '#d9b878'; c.lineWidth = 6;
-    line(c, x + 260, y - 6, x + 260, y + 330);
-    c.strokeStyle = 'rgba(90,60,20,0.7)'; c.lineWidth = 2;
-    for (let i = 0; i < 16; i++) line(c, x + 254, y + i * 21, x + 266, y + i * 21 + 10);
-    circ(c, x + 260, y + 322, 17); c.strokeStyle = '#d9b878'; c.lineWidth = 6; c.stroke();
+  if (s.ropeDropped || s.escaped) {
+    // Rescue rope dropped past the window: knotted, with a foot loop.
+    c.strokeStyle = '#d9b878'; c.lineWidth = 7;
+    line(c, x + 240, y - 10, x + 240, y + 336);
+    c.strokeStyle = 'rgba(90,60,20,0.75)'; c.lineWidth = 2.5;
+    for (let i = 0; i < 16; i++) line(c, x + 233, y + i * 21, x + 247, y + i * 21 + 10);
+    c.fillStyle = '#b98a3e';
+    for (let i = 0; i < 5; i++) { circ(c, x + 240, y + 60 + i * 62, 8); c.fill(); }
+    circ(c, x + 240, y + 330, 18); c.strokeStyle = '#d9b878'; c.lineWidth = 7; c.stroke();
   }
   c.restore();
   // Stone arch + mullions.
@@ -450,9 +489,12 @@ function drawBellAndWinch(c, s, t) {
   c.fillStyle = WOOD; c.fillRect(688, 92, 562, 10);
   c.strokeStyle = 'rgba(0,0,0,0.4)'; c.lineWidth = 2;
   for (let i = 0; i < 8; i++) line(c, 720 + i * 66, 96, 738 + i * 66, 120);
-  // Swing: gentle sway always, full swing once struck.
-  const amp = s.escaped ? 0.30 : s.chainReady ? 0.07 : 0.025;
-  const ang = Math.sin(t * (s.escaped ? 0.0028 : 0.0012)) * amp;
+  // Swing: a sway at rest, then wider with every true strike. The
+  // angle comes from swingPosition, the same value the strike timing
+  // is judged on, so the centre crossing you see is the one that counts.
+  const amp = s.ropeDropped || s.escaped ? 0.36
+    : s.chainReady ? 0.12 + s.resonance * 0.09 : 0.025;
+  const ang = swingPosition(t) * amp;
   const px = 962, py = 124;
   c.save();
   c.translate(px, py); c.rotate(ang); c.scale(1.2, 1.1);
@@ -489,7 +531,7 @@ function drawBellAndWinch(c, s, t) {
   c.beginPath(); c.ellipse(0, 278, 128, 17, 0, 0, Math.PI * 2); c.fill();
   c.fillStyle = '#201404';
   c.beginPath(); c.ellipse(0, 278, 104, 12, 0, 0, Math.PI * 2); c.fill();
-  circ(c, Math.sin(t * 0.003) * (s.escaped ? 46 : 8), 292, 15);
+  circ(c, swingPosition(t) * (s.chainReady ? 52 : 8), 292, 15);
   c.fillStyle = '#5e3c1e'; c.fill();
   c.strokeStyle = '#2a1a0c'; c.lineWidth = 3; c.stroke();
   // Highlight sweep.
@@ -499,14 +541,35 @@ function drawBellAndWinch(c, s, t) {
   c.lineTo(-52, 268); c.bezierCurveTo(-46, 190, -40, 120, -30, 76);
   c.closePath(); c.fill();
   c.restore();
-  if (s.escaped) {
-    // Sound rings rolling out over the harbour.
+  if (s.resonance > 0 || s.escaped) {
+    // Sound rings rolling out over the harbour, louder per strike.
     for (let i = 0; i < 3; i++) {
       const ph = ((t * 0.00035) + i / 3) % 1;
       circ(c, px, 340, 100 + ph * 230);
-      c.strokeStyle = `rgba(255,226,154,${0.5 * (1 - ph)})`;
+      c.strokeStyle = `rgba(255,226,154,${(0.18 + 0.14 * s.resonance) * (1 - ph)})`;
       c.lineWidth = 5; c.stroke();
     }
+  }
+  if (s.chainReady && !s.ropeDropped && !s.escaped) {
+    // Swing arc under the bell: the green centre is the strike
+    // window, the gold dot is the bell, live. Resonance pill above.
+    const arcR = 352;
+    c.lineWidth = 9; c.lineCap = 'round';
+    c.strokeStyle = 'rgba(20,28,44,0.85)';
+    c.beginPath(); c.arc(px, py, arcR, Math.PI / 2 - 0.42, Math.PI / 2 + 0.42); c.stroke();
+    const win = STRIKE_WINDOWS[Math.min(s.resonance, 2)] * amp;
+    c.strokeStyle = '#57d98a';
+    c.beginPath(); c.arc(px, py, arcR, Math.PI / 2 - win, Math.PI / 2 + win); c.stroke();
+    const dotA = Math.PI / 2 + ang;
+    circ(c, px + Math.cos(dotA) * arcR, py + Math.sin(dotA) * arcR, 13);
+    c.fillStyle = GOLD_HI; c.fill();
+    c.strokeStyle = '#4a2c08'; c.lineWidth = 3; c.stroke();
+    c.lineCap = 'butt';
+    rr(c, 884, 70, 380, 38, 11);
+    c.fillStyle = 'rgba(10,16,26,0.92)'; c.fill();
+    c.strokeStyle = GOLD_HI; c.lineWidth = 2.5; c.stroke();
+    text(c, `RESONANCE ${'●'.repeat(s.resonance)}${'○'.repeat(3 - s.resonance)} · strike on centre`,
+      1074, 90, 16, GOLD_HI, 'center', 700, 'Verdana, sans-serif');
   }
   // Chain from bell crown down to the winch, taut when ready.
   c.strokeStyle = '#20242c'; c.lineWidth = 7;
@@ -549,7 +612,8 @@ function drawBellAndWinch(c, s, t) {
   rr(c, wx + 100, wy + 2, 104, 26, 9);
   c.fillStyle = 'rgba(10,16,26,0.88)'; c.fill();
   c.strokeStyle = s.chainReady || s.escaped ? '#57d98a' : GOLD; c.lineWidth = 2; c.stroke();
-  text(c, s.escaped ? '✓ bell rung' : s.chainReady ? 'ready — strike!' : 'tap, tap, hold', wx + 152, wy + 16,
+  text(c, s.escaped ? '✓ bell rung' : s.ropeDropped ? 'climb the rope!'
+    : s.chainReady ? `strike! ${s.resonance}/3` : 'tap, tap, hold', wx + 152, wy + 16,
     13, s.chainReady || s.escaped ? '#a8e69a' : INK, 'center', 700, 'Verdana, sans-serif');
   // Chain progress pips.
   ['short', 'short', 'long'].forEach((k, i) => {
@@ -574,11 +638,13 @@ function drawBellAndWinch(c, s, t) {
   line(c, 990, 552, 1062, 604); line(c, 1062, 552, 990, 604);
   c.strokeStyle = '#d9b878'; c.lineWidth = 5;
   for (let i = 0; i < 3; i++) { c.beginPath(); c.ellipse(498, 604 - i * 7, 38 - i * 7, 12 - i * 2, 0, 0, Math.PI * 2); c.stroke(); }
-  c.save();
-  c.translate(1026 - 863 * 1.12, 556 - 552 * 1.12); c.scale(1.12, 1.12);
-  drawCat(c, t);
-  c.restore();
-  text(c, 'Moth', 1026, 612, 13, GOLD_HI, 'center', 700, 'Verdana, sans-serif');
+  if (!s.climb) {
+    c.save();
+    c.translate(1026 - 863 * 1.12, 556 - 552 * 1.12); c.scale(1.12, 1.12);
+    drawCat(c, t);
+    c.restore();
+    text(c, 'Moth', 1026, 612, 13, GOLD_HI, 'center', 700, 'Verdana, sans-serif');
+  }
 }
 
 // Moth, awake and sitting up on her crate, watching the lantern.
@@ -796,7 +862,17 @@ function drawKeeper(c, s, t) {
   text(c, 'IX', 952, 319, 8, '#7c5a24', 'center');
   // Arms and what they hold, by stage. Right arm first, then left.
   const shL = [922, 414], shR = [982, 414];
-  if (stage === 0) {
+  if (s.ropeDropped) {
+    // Climbing: both hands up on the rope, lantern swinging at his belt.
+    const reach = Math.sin(t * 0.004) * 6;
+    limb(c, [shL, [908, 356], [926, 298 + reach]], 24, SLEEVE);
+    cuff(c, [908, 356], [926, 298 + reach]);
+    hand(c, 926, 296 + reach);
+    limb(c, [shR, [996, 356], [978, 292 - reach]], 24, SLEEVE);
+    cuff(c, [996, 356], [978, 292 - reach]);
+    hand(c, 978, 290 - reach);
+    drawLantern(c, 1006, 540, 0.8, t);
+  } else if (stage === 0) {
     limb(c, [shR, [990, 462], [966, 498]], 24, SLEEVE);
     hand(c, 966, 498);
     limb(c, [shL, [884, 424], [846, 400]], 24, SLEEVE);
@@ -932,12 +1008,13 @@ function drawHud(c, s) {
   c.strokeStyle = 'rgba(232,182,76,0.7)'; c.lineWidth = 2.5;
   line(c, 0, 66, W, 66);
   text(c, 'THE NINTH BELL', 26, 26, 34, GOLD_HI, 'left');
-  text(c, '3 locks · 1 room · escape before dawn', 28, 52, 13.5, INK, 'left', 600, 'Verdana, sans-serif');
+  text(c, '3 locks · swing the bell · climb the rope', 28, 52, 13.5, INK, 'left', 600, 'Verdana, sans-serif');
   // Lock chips: the difficulty ramp I -> II -> III, state at a glance.
   const locks = [
     ['I', 'Wheel Door', '●○○ wind-rose', s.drawerOpen],
     ['II', 'Wall Safe', '●●○ keypad', s.safeOpen],
-    ['III', 'Bell Gear', '●●● chain + strike', s.escaped],
+    ['III', 'Bell Gear', s.ropeDropped && !s.escaped ? '●●● climb the rope'
+      : s.chainReady ? `●●● resonance ${s.resonance}/3` : '●●● chain + swing', s.escaped],
   ];
   locks.forEach(([num, name, sub, done], i) => {
     const x = 408 + i * 196, y = 9;
@@ -953,7 +1030,7 @@ function drawHud(c, s) {
   });
   text(c, `⏱ ${formatTime(s.escaped && s.escapeTime !== null ? s.escapeTime : s.elapsed)}`,
     1128, 24, 22, INK, 'center', 700, 'Verdana, sans-serif');
-  text(c, `locks ${locksSolved(s)}/3 · seen ${s.examined.length}/8`, 1128, 50, 12.5, GOLD_HI, 'center', 700, 'Verdana, sans-serif');
+  text(c, `locks ${locksSolved(s)}/3 · seen ${s.examined.length}/8 · ★ ${s.stars.length}/3`, 1128, 50, 12.5, GOLD_HI, 'center', 700, 'Verdana, sans-serif');
   // Clue log: a small card pinned over the wall above the door.
   const entries = s.log.slice(-3);
   rr(c, 20, 78, 262, 30 + entries.length * 24, 10);
@@ -1084,8 +1161,28 @@ function drawWinchCloseup(c, s, t) {
   g.addColorStop(0, '#2c3850'); g.addColorStop(1, '#182136');
   c.fillStyle = g; c.fill();
   c.strokeStyle = GOLD; c.lineWidth = 4; c.stroke();
-  text(c, 'LOCK III — THE WINCH', x + w / 2, y + 36, 27, GOLD_HI, 'center');
-  text(c, 'nine teeth, one chipped — seated true', x + 258, y + 64, 15, INK, 'center', 600, 'Verdana, sans-serif');
+  const swinging = s.chainReady && !s.ropeDropped && !s.escaped;
+  text(c, swinging ? 'LOCK III — SWING THE BELL' : 'LOCK III — THE WINCH', x + w / 2, y + 36, 27, GOLD_HI, 'center');
+  text(c, swinging ? `resonance ${'●'.repeat(s.resonance)}${'○'.repeat(3 - s.resonance)} — strike as the bell crosses the green`
+    : 'nine teeth, one chipped — seated true', x + 258, y + 64, 15, INK, 'center', 600, 'Verdana, sans-serif');
+  if (swinging) {
+    // Momentum bar: the gold marker is the bell, live; the green
+    // centre is the strike window and it narrows every hit.
+    const bx = 356, bw = 400, by = y + 92;
+    rr(c, bx, by, bw, 30, 10);
+    c.fillStyle = '#141c2a'; c.fill();
+    c.strokeStyle = GOLD; c.lineWidth = 2.5; c.stroke();
+    const winW = bw * STRIKE_WINDOWS[Math.min(s.resonance, 2)];
+    rr(c, bx + bw / 2 - winW / 2, by + 3, winW, 24, 7);
+    c.fillStyle = '#2e7d46'; c.fill();
+    text(c, 'STRIKE HERE', bx + bw / 2, by + 16, 13, '#eaffdf', 'center', 700, 'Verdana, sans-serif');
+    const mx = bx + bw / 2 + swingPosition(t) * (bw / 2 - 14);
+    c.fillStyle = GOLD_HI;
+    c.beginPath(); c.moveTo(mx, by - 8); c.lineTo(mx - 10, by - 24); c.lineTo(mx + 10, by - 24);
+    c.closePath(); c.fill();
+    circ(c, mx, by + 15, 10); c.fill();
+    c.strokeStyle = '#4a2c08'; c.lineWidth = 2.5; c.stroke();
+  }
   // Timber frame behind the mechanism.
   c.fillStyle = WOOD_D;
   c.fillRect(x + 66, y + 108, 26, 300);
@@ -1126,7 +1223,7 @@ function drawWinchCloseup(c, s, t) {
   hand(c, chainX + 30, 406 + pullY);
   text(c, 'CHAIN', chainX, y + 84, 16, GOLD_HI, 'center');
   // Rhythm pills: short, short, long, filled as the pulls land.
-  text(c, s.chainReady ? 'the bell hangs cocked — strike it' : 'tap, tap, hold',
+  text(c, s.ropeDropped ? 'the rope is down — climb!' : s.chainReady ? 'strike on the centre — three true hits' : 'tap, tap, hold',
     x + 258, y + 440, 21, s.chainReady ? '#a8e69a' : GOLD_HI, 'center');
   ['1 · SHORT', '2 · SHORT', '3 · LONG'].forEach((label, i) => {
     const px = x + 30 + i * 165, py = y + 462;
@@ -1148,7 +1245,7 @@ function drawWinchCloseup(c, s, t) {
   c.strokeStyle = ready ? GOLD_HI : '#3a4a61'; c.lineWidth = ready ? 4 : 2.5; c.stroke();
   drawHammerIcon(c, bx + 62, by + 38, 0.95);
   text(c, 'STRIKE', bx + 62, by + 76, 19, ready ? GOLD_HI : INK, 'center', 700, 'Verdana, sans-serif');
-  text(c, ready ? 'the ninth bell' : 'when ready', bx + 62, by + 94, 12, 'rgba(243,229,195,0.75)', 'center', 600, 'Verdana, sans-serif');
+  text(c, ready ? 'on the centre' : 'when ready', bx + 62, by + 94, 12, 'rgba(243,229,195,0.75)', 'center', 600, 'Verdana, sans-serif');
   closeButton(c, x + w - 28, y + 28);
 }
 
@@ -1214,9 +1311,41 @@ function drawEscaped(c, s) {
   c.fillStyle = 'rgba(20,26,40,0.88)'; c.fill();
   c.strokeStyle = GOLD_HI; c.lineWidth = 4; c.stroke();
   text(c, 'ESCAPED — THE NINTH BELL SPOKE', x + 280, y + 34, 27, GOLD_HI, 'center');
-  text(c, `out in ${formatTime(s.escapeTime ?? s.elapsed)} · ${s.mistakes} mistakes · grade ${s.grade ?? ''}`,
+  text(c, `out in ${formatTime(s.escapeTime ?? s.elapsed)} · ${s.mistakes} mistakes · ★ ${s.stars.length}/3 · grade ${s.grade ?? ''}`,
     x + 280, y + 68, 16, INK, 'center', 600, 'Verdana, sans-serif');
   text(c, 'press R to be locked in again', x + 280, y + 90, 13, 'rgba(243,229,195,0.75)', 'center', 600, 'Verdana, sans-serif');
+}
+
+// Three brass stars hidden in plain sight. Bright with a glint until
+// found, then a dim ghost so the room remembers.
+const STAR_POS = { rose: [618, 578], shelf: [574, 232], crate: [1012, 580] };
+function drawStars(c, s, t) {
+  for (const [id, [x, y]] of Object.entries(STAR_POS)) {
+    const found = s.stars.includes(id);
+    if (!found) {
+      const gl = c.createRadialGradient(x, y, 2, x, y, 30);
+      gl.addColorStop(0, `rgba(255,226,154,${0.55 + Math.sin(t * 0.006) * 0.2})`);
+      gl.addColorStop(1, 'rgba(255,226,154,0)');
+      c.fillStyle = gl; circ(c, x, y, 30); c.fill();
+    }
+    drawStarShape(c, x, y, 17, found ? 'rgba(160,130,70,0.45)' : '#ffd166', found ? 'rgba(120,90,40,0.6)' : '#8a5f22');
+    if (found) text(c, '✓', x, y + 1, 13, '#eaffdf', 'center', 700, 'Verdana, sans-serif');
+  }
+}
+
+function drawClimbPill(c, s) {
+  const x = 350, y = 548, w = 580, h = 56;
+  rr(c, x, y, w, h, 14);
+  c.fillStyle = 'rgba(10,16,26,0.92)'; c.fill();
+  c.strokeStyle = GOLD_HI; c.lineWidth = 3; c.stroke();
+  text(c, `CLIMB THE ROPE — click the rope or press Space · height ${s.climb * 20}%`,
+    x + w / 2, y + 19, 16.5, GOLD_HI, 'center', 700, 'Verdana, sans-serif');
+  rr(c, x + 24, y + 36, w - 48, 11, 5);
+  c.fillStyle = '#26324a'; c.fill();
+  if (s.climb > 0) {
+    rr(c, x + 24, y + 36, (w - 48) * (s.climb / 5), 11, 5);
+    c.fillStyle = '#57d98a'; c.fill();
+  }
 }
 
 export function draw(c, s, t = 0) {
@@ -1228,10 +1357,34 @@ export function draw(c, s, t = 0) {
   drawShelfAndDesk(c, s, t);
   drawSafe(c, s, t);
   drawBellAndWinch(c, s, t);
+  drawStars(c, s, t);
+  // The keeper climbs toward the rope and up past the window as the
+  // pulls land; Moth rides his shoulder once he leaves the floor.
+  const climbP = s.climb / 5;
+  const keeperX = 1152 - climbP * 122;
+  const keeperY = BAR_Y - climbP * 215;
   c.save();
-  c.translate(1152 - 952 * 1.08, BAR_Y - 628 * 1.08); c.scale(1.08, 1.08);
+  c.translate(keeperX - 952 * 1.08, keeperY - 628 * 1.08); c.scale(1.08, 1.08);
   drawKeeper(c, s, t);
   c.restore();
+  if (s.climb > 0) {
+    c.save();
+    c.translate(keeperX - 46 - 863 * 0.72, keeperY - 242 - 500 * 0.72);
+    c.scale(0.72, 0.72);
+    drawCat(c, t);
+    c.restore();
+  }
+  if (s.ropeDropped || s.escaped) {
+    // The rope again, over the keeper, so his hands read as gripping it.
+    c.strokeStyle = '#e8cc8f'; c.lineWidth = 7;
+    line(c, 1038, 66, 1038, 452);
+    c.strokeStyle = 'rgba(90,60,20,0.8)'; c.lineWidth = 2.5;
+    for (let i = 0; i < 18; i++) line(c, 1031, 78 + i * 21, 1045, 88 + i * 21);
+    c.fillStyle = '#b98a3e';
+    for (let i = 0; i < 5; i++) { circ(c, 1038, 138 + i * 62, 8); c.fill(); }
+    circ(c, 1038, 466, 18); c.strokeStyle = '#e8cc8f'; c.lineWidth = 7; c.stroke();
+  }
+  if (s.ropeDropped && !s.escaped) drawClimbPill(c, s);
   drawForeground(c, s, t);
   drawHud(c, s);
   drawInventory(c, s);
@@ -1277,6 +1430,13 @@ export function hotspots(s) {
     spots.push({ id: 'close', x: 0, y: 0, w: W, h: BAR_Y });
     return spots;
   }
+  if (s.ropeDropped && !s.escaped) {
+    spots.push({ id: 'rope', x: 1006, y: 70, w: 64, h: 380 });
+    spots.push({ id: 'rope', x: 350, y: 548, w: 580, h: 56 });
+  }
+  spots.push({ id: 'star:rose', x: 592, y: 552, w: 52, h: 52 });
+  spots.push({ id: 'star:shelf', x: 548, y: 206, w: 52, h: 52 });
+  spots.push({ id: 'star:crate', x: 986, y: 554, w: 52, h: 52 });
   spots.push({ id: 'examine:cat', x: 986, y: 452, w: 84, h: 104 });
   spots.push({ id: 'examine:keeper', x: 1094, y: 240, w: 116, h: 378 });
   spots.push({ id: 'examine:clock', x: 316, y: 76, w: 84, h: 84 });
