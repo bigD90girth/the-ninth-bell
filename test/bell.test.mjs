@@ -120,6 +120,11 @@ test('screenshot states are real played states', () => {
   assert.deepEqual(winch.chainInput, ['short', 'short']);
   const dawn = shotState('dawn');
   assert.equal(dawn.escaped, true);
+  // The HUD "seen" count tracks progression across the four states.
+  assert.equal(keypad.examined.length, 3);
+  assert.equal(cover.examined.length, 5);
+  assert.equal(winch.examined.length, 6);
+  assert.equal(dawn.examined.length, 8);
 });
 
 test('hotspots cover wheel, bottles, safe, chain, bell, inventory', () => {

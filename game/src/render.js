@@ -535,7 +535,7 @@ function drawBellAndWinch(c, s, t) {
   rr(c, wx + 6, wy + 124, 120, 24, 8);
   c.fillStyle = 'rgba(10,16,26,0.88)'; c.fill();
   c.strokeStyle = s.gearFitted ? '#57d98a' : GOLD; c.lineWidth = 2; c.stroke();
-  text(c, s.gearFitted ? 'GEAR FITTED' : 'gear missing', wx + 66, wy + 137,
+  text(c, s.gearFitted ? 'GEAR FITTED' : s.inventory.includes('gear') ? 'fit the gear' : 'gear missing', wx + 66, wy + 137,
     14, s.gearFitted ? '#a8e69a' : INK, 'center', 700, 'Verdana, sans-serif');
   text(c, 'WINCH', wx + 66, wy + 4, 16, GOLD_HI, 'center');
   // Pull chain hanging by the winch, with a handle ring.

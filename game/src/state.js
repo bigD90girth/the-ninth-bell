@@ -231,23 +231,29 @@ export function formatTime(seconds) {
 }
 
 // Deterministic states for the four screenshots. These are real game
-// states reached by playing the chain, not mock-ups.
+// states reached by playing the chain, not mock-ups. Each state also
+// examines the props a player would have looked at by that point, so
+// the HUD "seen" count tracks progression instead of reading 0/8.
 export function shotState(name) {
   const s = newGame();
   s.elapsed = 214;
+  const look = (...ids) => { for (const id of ids) examine(s, id); };
   if (name === 'cover') {
+    look('keeper', 'cat', 'clock', 'map', 'books');
     turnWheel(s, 'N'); turnWheel(s, 'E'); turnWheel(s, 'S');
     touchBottle(s, 0); touchBottle(s, 1); touchBottle(s, 2); touchBottle(s, 3);
     for (const d of SAFE_CODE) pressKeypad(s, d);
     s.focus = null;
     s.message = 'Safe open, gear and hammer in hand. The winch is next.';
   } else if (name === 'keypad') {
+    look('keeper', 'cat', 'clock');
     turnWheel(s, 'N'); turnWheel(s, 'E'); turnWheel(s, 'S');
     touchBottle(s, 0); touchBottle(s, 1); touchBottle(s, 2); touchBottle(s, 3);
     pressKeypad(s, '4'); pressKeypad(s, '1');
     s.focus = 'safe';
     s.message = 'Keypad: ●●○○ — the bottles spell the rest.';
   } else if (name === 'winch') {
+    look('keeper', 'cat', 'clock', 'map', 'books', 'barrel');
     turnWheel(s, 'N'); turnWheel(s, 'E'); turnWheel(s, 'S');
     touchBottle(s, 0); touchBottle(s, 1); touchBottle(s, 2); touchBottle(s, 3);
     for (const d of SAFE_CODE) pressKeypad(s, d);
@@ -256,6 +262,7 @@ export function shotState(name) {
     s.focus = 'winch';
     s.message = 'Short, short... one long pull, then strike.';
   } else if (name === 'dawn') {
+    look('keeper', 'cat', 'clock', 'map', 'books', 'barrel', 'chart', 'telescope');
     turnWheel(s, 'N'); turnWheel(s, 'E'); turnWheel(s, 'S');
     touchBottle(s, 0); touchBottle(s, 1); touchBottle(s, 2); touchBottle(s, 3);
     for (const d of SAFE_CODE) pressKeypad(s, d);
