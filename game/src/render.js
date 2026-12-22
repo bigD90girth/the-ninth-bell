@@ -1,13 +1,13 @@
-// THE NINTH BELL — canvas renderer. One dense illustrated room in a
-// single frame: iron wheel door, signal-bottle shelf, glowing wall
-// safe, keeper's desk, and the great bronze bell under its beam.
-// The room itself is the progress bar — lamp, safe-light, gear, dawn.
+// THE NINTH BELL — canvas renderer. The room fills the whole frame:
+// iron wheel door, signal-bottle shelf, glowing wall safe, keeper's
+// desk, and the great bronze bell under its beam, with the title,
+// lock chips and clue log as overlays on the wall. The room itself
+// is the progress bar — lamp, safe-light, gear, dawn.
 import { ITEMS, formatTime, journalPages, lockStage, locksSolved } from './state.js';
 
 export const W = 1280;
 export const H = 720;
-const PANEL_X = 1006;
-const BAR_Y = 634;
+const BAR_Y = 618;
 
 const INK = '#f3e5c3';
 const GOLD = '#e8b64c';
@@ -46,56 +46,65 @@ function drawWall(c, s, t) {
   g.addColorStop(0.55, dawn ? '#54465a' : '#2e3850');
   g.addColorStop(1, dawn ? '#5e4a3e' : '#1c2436');
   c.fillStyle = g;
-  c.fillRect(0, 0, PANEL_X, BAR_Y);
+  c.fillRect(0, 0, W, BAR_Y);
   // Stone courses of the round tower, curving with perspective rows.
   const r = rng(97);
   c.strokeStyle = 'rgba(0,0,0,0.35)';
   c.lineWidth = 2;
   for (let row = 0; row < 9; row++) {
     const y = 36 + row * 62;
-    line(c, 0, y, PANEL_X, y - 14);
+    line(c, 0, y, W, y - 14);
     const off = (row % 2) * 70;
-    for (let x = off; x < PANEL_X; x += 140) line(c, x, y, x - 8, y + 58);
+    for (let x = off; x < W; x += 140) line(c, x, y, x - 8, y + 58);
   }
   for (let i = 0; i < 260; i++) {
     c.fillStyle = `rgba(${r() > 0.5 ? '255,240,210' : '0,0,10'},${0.03 + r() * 0.05})`;
-    c.fillRect(r() * PANEL_X, r() * 540, 3 + r() * 14, 2 + r() * 4);
+    c.fillRect(r() * W, r() * 540, 3 + r() * 14, 2 + r() * 4);
   }
+  // Perspective: side walls and a ceiling closing over the back wall,
+  // so the room reads as a round tower you are standing inside.
+  c.fillStyle = 'rgba(8,12,22,0.55)';
+  c.beginPath(); c.moveTo(0, 0); c.lineTo(96, 64); c.lineTo(96, 512); c.lineTo(0, BAR_Y); c.closePath(); c.fill();
+  c.beginPath(); c.moveTo(W, 0); c.lineTo(W - 96, 64); c.lineTo(W - 96, 512); c.lineTo(W, BAR_Y); c.closePath(); c.fill();
+  c.fillStyle = 'rgba(10,14,24,0.5)';
+  c.beginPath(); c.moveTo(0, 0); c.lineTo(W, 0); c.lineTo(W - 96, 64); c.lineTo(96, 64); c.closePath(); c.fill();
+  c.strokeStyle = 'rgba(232,182,76,0.35)'; c.lineWidth = 3;
+  line(c, 96, 64, 96, 512); line(c, W - 96, 64, W - 96, 512); line(c, 96, 64, W - 96, 64);
   // Floor: wide planks running to the viewer, warm where the lamp is.
   const fg = c.createLinearGradient(0, 500, 0, BAR_Y);
   fg.addColorStop(0, dawn ? '#6e4e2e' : '#4d3520');
   fg.addColorStop(1, dawn ? '#7c5a34' : '#33220f');
   c.fillStyle = fg;
-  c.fillRect(0, 512, PANEL_X, BAR_Y - 512);
+  c.fillRect(0, 512, W, BAR_Y - 512);
   c.strokeStyle = 'rgba(0,0,0,0.45)';
-  for (let i = 0; i <= 10; i++) line(c, i * 112 - 40, BAR_Y, 430 + i * 18, 512);
-  for (let i = 0; i < 4; i++) line(c, 0, 540 + i * 28, PANEL_X, 534 + i * 28);
+  for (let i = 0; i <= 12; i++) line(c, i * 118 - 60, BAR_Y, 520 + i * 22, 512);
+  for (let i = 0; i < 4; i++) line(c, 0, 540 + i * 28, W, 534 + i * 28);
   // Rug under the bell.
   c.fillStyle = dawn ? '#7e3b3b' : '#5e2b33';
-  c.beginPath(); c.ellipse(735, 592, 215, 34, 0, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.ellipse(905, 592, 245, 34, 0, 0, Math.PI * 2); c.fill();
   c.strokeStyle = GOLD; c.lineWidth = 3;
-  c.beginPath(); c.ellipse(735, 592, 196, 27, 0, 0, Math.PI * 2); c.stroke();
+  c.beginPath(); c.ellipse(905, 592, 224, 27, 0, 0, Math.PI * 2); c.stroke();
   c.strokeStyle = 'rgba(232,182,76,0.5)'; c.lineWidth = 2;
-  c.beginPath(); c.ellipse(735, 592, 150, 19, 0, 0, Math.PI * 2); c.stroke();
+  c.beginPath(); c.ellipse(905, 592, 172, 19, 0, 0, Math.PI * 2); c.stroke();
   if (s.lampOn) {
-    const lg = c.createRadialGradient(300, 400, 30, 300, 400, 520);
+    const lg = c.createRadialGradient(360, 400, 30, 360, 400, 560);
     lg.addColorStop(0, 'rgba(255,176,66,0.34)');
     lg.addColorStop(1, 'rgba(255,176,66,0)');
     c.fillStyle = lg;
-    c.fillRect(0, 0, PANEL_X, BAR_Y);
+    c.fillRect(0, 0, W, BAR_Y);
   }
   if (dawn) {
-    const dg = c.createLinearGradient(620, 0, PANEL_X, BAR_Y);
+    const dg = c.createLinearGradient(760, 0, W, BAR_Y);
     dg.addColorStop(0, 'rgba(255,190,90,0.42)');
     dg.addColorStop(1, 'rgba(255,140,60,0.05)');
     c.fillStyle = dg;
-    c.fillRect(0, 0, PANEL_X, BAR_Y);
+    c.fillRect(0, 0, W, BAR_Y);
   }
   void t;
 }
 
 function drawWindow(c, s, t) {
-  const x = 648, y = 54, w = 238, h = 300;
+  const x = 798, y = 78, w = 304, h = 332;
   // Arched opening to the night sea.
   c.save();
   c.beginPath();
@@ -166,10 +175,10 @@ function drawWindow(c, s, t) {
   if (s.escaped) {
     // Rescue rope dropped past the window, with a loop and a lantern.
     c.strokeStyle = '#d9b878'; c.lineWidth = 6;
-    line(c, x + 96, y - 6, x + 96, y + 330);
+    line(c, x + 260, y - 6, x + 260, y + 330);
     c.strokeStyle = 'rgba(90,60,20,0.7)'; c.lineWidth = 2;
-    for (let i = 0; i < 16; i++) line(c, x + 90, y + i * 21, x + 102, y + i * 21 + 10);
-    circ(c, x + 96, y + 322, 17); c.strokeStyle = '#d9b878'; c.lineWidth = 6; c.stroke();
+    for (let i = 0; i < 16; i++) line(c, x + 254, y + i * 21, x + 266, y + i * 21 + 10);
+    circ(c, x + 260, y + 322, 17); c.strokeStyle = '#d9b878'; c.lineWidth = 6; c.stroke();
   }
   c.restore();
   // Stone arch + mullions.
@@ -199,7 +208,7 @@ function drawWindow(c, s, t) {
 }
 
 function drawDoor(c, s) {
-  const x = 34, y = 128, w = 176, h = 412;
+  const x = 30, y = 172, w = 198, h = 392;
   c.fillStyle = '#10151f';
   rr(c, x - 10, y - 12, w + 20, h + 12, 88); c.fill();
   const g = c.createLinearGradient(x, y, x + w, y);
@@ -218,10 +227,10 @@ function drawDoor(c, s) {
   circ(c, x + w / 2, y + 74, 30); c.fillStyle = '#0c2a44'; c.fill();
   c.strokeStyle = GOLD; c.lineWidth = 5; c.stroke();
   circ(c, x + w / 2 - 9, y + 64, 7); c.fillStyle = 'rgba(255,240,190,0.9)'; c.fill();
-  text(c, 'LOCK I', x + w / 2, y + 128, 19, GOLD_HI, 'center');
-  text(c, 'WHEEL DOOR', x + w / 2, y + 150, 15, INK, 'center');
+  text(c, 'LOCK I', x + w / 2, y + 112, 19, GOLD_HI, 'center');
+  text(c, 'WHEEL DOOR', x + w / 2, y + 134, 15, INK, 'center');
   // The wheel dial: N E S W points, lit as the sequence lands.
-  const cx = x + w / 2, cy = y + 252, rad = 66;
+  const cx = x + w / 2, cy = y + 238, rad = 72;
   circ(c, cx, cy, rad + 14); c.fillStyle = '#1c2636'; c.fill();
   c.strokeStyle = s.drawerOpen ? '#7dd87d' : GOLD; c.lineWidth = 4; c.stroke();
   c.strokeStyle = '#c8d2e0'; c.lineWidth = 9;
@@ -241,21 +250,21 @@ function drawDoor(c, s) {
     c.strokeStyle = lit ? '#a8e69a' : GOLD; c.lineWidth = 3; c.stroke();
     text(c, p, px, py + 1, 19, lit ? '#eaffdf' : GOLD_HI, 'center');
   }
-  text(c, s.drawerOpen ? '✓ OPEN' : 'turn N → E → S', cx, y + 356, 17, s.drawerOpen ? '#a8e69a' : INK, 'center');
+  text(c, s.drawerOpen ? '✓ OPEN' : 'turn N → E → S', cx, y + 340, 17, s.drawerOpen ? '#a8e69a' : INK, 'center');
   // Keyhole plate + hanging keys.
-  rr(c, cx - 22, y + 372, 44, 30, 8); c.fillStyle = '#141d2c'; c.fill();
+  rr(c, cx - 22, y + 354, 44, 30, 8); c.fillStyle = '#141d2c'; c.fill();
   c.strokeStyle = GOLD; c.lineWidth = 2; c.stroke();
-  circ(c, cx, y + 384, 6); c.fillStyle = GOLD_HI; c.fill();
-  c.fillRect(cx - 3, y + 384, 6, 12);
+  circ(c, cx, y + 366, 6); c.fillStyle = GOLD_HI; c.fill();
+  c.fillRect(cx - 3, y + 366, 6, 12);
 }
 
 function drawWindRose(c, s) {
-  const cx = 535, cy = 584;
+  const cx = 618, cy = 578;
   c.save();
   c.translate(cx, cy); c.scale(1, 0.42);
-  circ(c, 0, 0, 72); c.fillStyle = 'rgba(20,26,40,0.85)'; c.fill();
+  circ(c, 0, 0, 86); c.fillStyle = 'rgba(20,26,40,0.85)'; c.fill();
   c.strokeStyle = GOLD; c.lineWidth = 5; c.stroke();
-  circ(c, 0, 0, 54); c.strokeStyle = 'rgba(232,182,76,0.55)'; c.lineWidth = 3; c.stroke();
+  circ(c, 0, 0, 64); c.strokeStyle = 'rgba(232,182,76,0.55)'; c.lineWidth = 3; c.stroke();
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
     const big = i % 2 === 0;
@@ -270,15 +279,15 @@ function drawWindRose(c, s) {
   }
   circ(c, 0, 0, 13); c.fillStyle = GOLD_HI; c.fill();
   c.restore();
-  text(c, 'N', cx, cy - 40, 19, GOLD_HI, 'center');
-  text(c, 'E', cx + 58, cy - 18, 19, GOLD_HI, 'center');
-  text(c, 'S', cx, cy + 40, 19, GOLD_HI, 'center');
+  text(c, 'N', cx, cy - 46, 21, GOLD_HI, 'center');
+  text(c, 'E', cx + 70, cy - 20, 21, GOLD_HI, 'center');
+  text(c, 'S', cx, cy + 46, 21, GOLD_HI, 'center');
   void s;
 }
 
 function drawShelfAndDesk(c, s, t) {
   // Signal-bottle shelf.
-  const sx = 248, sy = 148;
+  const sx = 302, sy = 196;
   c.fillStyle = WOOD_D; c.fillRect(sx - 12, sy + 96, 252, 14);
   c.fillStyle = WOOD; c.fillRect(sx - 12, sy + 96, 252, 6);
   const digits = ['4', '1', '7', '9'];
@@ -308,15 +317,15 @@ function drawShelfAndDesk(c, s, t) {
   });
   for (let i = 0; i < 4; i++) {
     c.fillStyle = bookCols[i];
-    rr(c, 486, sy + 82 - i * 15, 44 - i * 4, 13, 3); c.fill();
-    c.fillStyle = 'rgba(255,240,200,0.7)'; c.fillRect(490, sy + 86 - i * 15, 20, 3);
+    rr(c, 552, sy + 82 - i * 15, 44 - i * 4, 13, 3); c.fill();
+    c.fillStyle = 'rgba(255,240,200,0.7)'; c.fillRect(556, sy + 86 - i * 15, 20, 3);
   }
   // Keeper's desk with drawer, lamp, chart, mug, candle.
-  const dx = 238, dy = 438;
-  c.fillStyle = WOOD_D; c.fillRect(dx, dy + 86, 16, 66); c.fillRect(dx + 232, dy + 86, 16, 66);
+  const dx = 292, dy = 446;
+  c.fillStyle = WOOD_D; c.fillRect(dx, dy + 86, 16, 62); c.fillRect(dx + 272, dy + 86, 16, 62);
   const dg = c.createLinearGradient(dx, dy, dx, dy + 92);
   dg.addColorStop(0, '#8a5a30'); dg.addColorStop(1, '#5e3c1e');
-  c.fillStyle = dg; rr(c, dx - 10, dy, 268, 92, 8); c.fill();
+  c.fillStyle = dg; rr(c, dx - 10, dy, 308, 92, 8); c.fill();
   c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineWidth = 3; c.stroke();
   // Drawer face: shut, or sprung open with the key glinting.
   if (s.drawerOpen) {
@@ -361,7 +370,7 @@ function drawShelfAndDesk(c, s, t) {
   c.strokeStyle = '#b84a4a'; c.lineWidth = 4;
   c.beginPath(); c.arc(dx + 228, dy - 12, 8, -1.2, 1.2); c.stroke();
   // Wall clock: five to nine, the ninth bell is due.
-  const kx = 292, ky = 72;
+  const kx = 356, ky = 116;
   circ(c, kx, ky, 34); c.fillStyle = '#e9d9ae'; c.fill();
   c.strokeStyle = WOOD_D; c.lineWidth = 8; c.stroke();
   for (let i = 0; i < 12; i++) {
@@ -374,15 +383,15 @@ function drawShelfAndDesk(c, s, t) {
   circ(c, kx, ky, 5); c.fillStyle = '#b84a4a'; c.fill();
   text(c, 'five to nine', kx + 74, ky, 13, GOLD_HI, 'left', 600, 'Verdana, sans-serif');
   // Harbour map pinned by the safe.
-  c.fillStyle = '#dcc491'; rr(c, 448, 286, 76, 96, 4); c.fill();
+  c.fillStyle = '#dcc491'; rr(c, 556, 322, 76, 96, 4); c.fill();
   c.strokeStyle = '#7c94b8'; c.lineWidth = 2;
-  c.beginPath(); c.moveTo(456, 360); c.bezierCurveTo(478, 320, 492, 344, 516, 306); c.stroke();
-  circ(c, 508, 316, 6); c.strokeStyle = '#b84a4a'; c.stroke();
-  text(c, 'HARBOUR', 486, 300, 11, '#5e4a24', 'center');
+  c.beginPath(); c.moveTo(564, 396); c.bezierCurveTo(586, 356, 600, 380, 624, 342); c.stroke();
+  circ(c, 616, 352, 6); c.strokeStyle = '#b84a4a'; c.stroke();
+  text(c, 'HARBOUR', 594, 336, 11, '#5e4a24', 'center');
 }
 
 function drawSafe(c, s, t) {
-  const x = 534, y = 196, w = 104, h = 142;
+  const x = 652, y = 212, w = 120, h = 160;
   text(c, 'LOCK II', x + w / 2, y - 30, 18, GOLD_HI, 'center');
   text(c, 'WALL SAFE', x + w / 2, y - 10, 14, INK, 'center');
   c.fillStyle = '#141c2a'; rr(c, x - 8, y - 4, w + 16, h + 12, 12); c.fill();
@@ -391,12 +400,20 @@ function drawSafe(c, s, t) {
     gg.addColorStop(0, 'rgba(110,255,160,0.55)'); gg.addColorStop(1, 'rgba(110,255,160,0)');
     c.fillStyle = gg; c.fillRect(x - 60, y - 50, w + 120, h + 110);
     c.fillStyle = '#0e2e1c'; rr(c, x, y, w, h, 10); c.fill();
-    drawGearIcon(c, x + 32, y + 48, 21, GOLD);
-    drawHammerIcon(c, x + 70, y + 98, 0.8);
+    drawGearIcon(c, x + 40, y + 56, 30, GOLD);
+    drawHammerIcon(c, x + 76, y + 116, 1.05);
     text(c, '✓ OPEN', x + w / 2, y + h + 26, 17, '#a8e69a', 'center');
-    // Door swung aside.
-    c.fillStyle = '#46586e'; rr(c, x + w + 6, y + 8, 34, h - 16, 8); c.fill();
+    // Door swung aside, its keypad still glowing green on the panel.
+    c.fillStyle = '#46586e'; rr(c, x + w + 6, y + 8, 46, h - 16, 8); c.fill();
     c.strokeStyle = '#141c2a'; c.lineWidth = 3; c.stroke();
+    rr(c, x + w + 13, y + 24, 32, 84, 6);
+    c.fillStyle = 'rgba(16,60,44,0.95)'; c.fill();
+    c.strokeStyle = '#57d98a'; c.lineWidth = 2.5; c.stroke();
+    for (let i = 0; i < 9; i++) {
+      circ(c, x + w + 20 + (i % 3) * 9, y + 42 + Math.floor(i / 3) * 20, 3.6);
+      c.fillStyle = '#d8ffe2'; c.fill();
+    }
+    text(c, 'KEYPAD', x + w + 29, y + 122, 9.5, '#a8e69a', 'center', 700, 'Verdana, sans-serif');
   } else {
     const g = c.createLinearGradient(x, y, x + w, y + h);
     g.addColorStop(0, '#4c5e74'); g.addColorStop(1, '#2c3a4e');
@@ -429,17 +446,16 @@ function drawSafe(c, s, t) {
 
 function drawBellAndWinch(c, s, t) {
   // Beam across the top of the room.
-  c.fillStyle = WOOD_D; c.fillRect(560, 58, 446, 30);
-  c.fillStyle = WOOD; c.fillRect(560, 58, 446, 10);
+  c.fillStyle = WOOD_D; c.fillRect(688, 92, 562, 32);
+  c.fillStyle = WOOD; c.fillRect(688, 92, 562, 10);
   c.strokeStyle = 'rgba(0,0,0,0.4)'; c.lineWidth = 2;
-  for (let i = 0; i < 7; i++) line(c, 590 + i * 62, 62, 606 + i * 62, 84);
-  text(c, 'LOCK III · THE NINTH BELL', 782, 40, 19, GOLD_HI, 'center');
+  for (let i = 0; i < 8; i++) line(c, 720 + i * 66, 96, 738 + i * 66, 120);
   // Swing: gentle sway always, full swing once struck.
   const amp = s.escaped ? 0.30 : s.chainReady ? 0.07 : 0.025;
   const ang = Math.sin(t * (s.escaped ? 0.0028 : 0.0012)) * amp;
-  const px = 796, py = 88;
+  const px = 962, py = 124;
   c.save();
-  c.translate(px, py); c.rotate(ang);
+  c.translate(px, py); c.rotate(ang); c.scale(1.2, 1.1);
   // Hanger + crown.
   c.fillStyle = '#2c2118'; c.fillRect(-14, 0, 28, 44);
   c.strokeStyle = '#191008'; c.lineWidth = 4; c.strokeRect(-14, 0, 28, 44);
@@ -487,7 +503,7 @@ function drawBellAndWinch(c, s, t) {
     // Sound rings rolling out over the harbour.
     for (let i = 0; i < 3; i++) {
       const ph = ((t * 0.00035) + i / 3) % 1;
-      circ(c, px, 300, 90 + ph * 210);
+      circ(c, px, 340, 100 + ph * 230);
       c.strokeStyle = `rgba(255,226,154,${0.5 * (1 - ph)})`;
       c.lineWidth = 5; c.stroke();
     }
@@ -495,13 +511,13 @@ function drawBellAndWinch(c, s, t) {
   // Chain from bell crown down to the winch, taut when ready.
   c.strokeStyle = '#20242c'; c.lineWidth = 7;
   c.beginPath();
-  c.moveTo(px - 60, 150);
-  c.quadraticCurveTo(660, s.chainReady || s.escaped ? 300 : 340, 656, 452);
+  c.moveTo(px - 72, 186);
+  c.quadraticCurveTo(806, s.chainReady || s.escaped ? 330 : 368, 802, 452);
   c.stroke();
   c.strokeStyle = 'rgba(200,212,224,0.55)'; c.lineWidth = 2;
-  c.beginPath(); c.moveTo(px - 63, 150); c.quadraticCurveTo(657, 302, 653, 452); c.stroke();
+  c.beginPath(); c.moveTo(px - 75, 186); c.quadraticCurveTo(803, 332, 799, 452); c.stroke();
   // Winch frame + drum + gear.
-  const wx = 606, wy = 452;
+  const wx = 752, wy = 452;
   c.fillStyle = WOOD_D;
   c.fillRect(wx, wy + 34, 16, 104); c.fillRect(wx + 118, wy + 34, 16, 104);
   c.fillRect(wx - 8, wy + 128, 150, 16);
@@ -544,22 +560,25 @@ function drawBellAndWinch(c, s, t) {
   });
   // Barrel, crate, rope coil — harbour clutter between winch and keeper.
   c.fillStyle = 'rgba(0,0,0,0.35)';
-  c.beginPath(); c.ellipse(803, 608, 36, 8, 0, 0, Math.PI * 2); c.fill();
-  c.beginPath(); c.ellipse(863, 608, 42, 8, 0, 0, Math.PI * 2); c.fill();
-  const barrelG = c.createLinearGradient(776, 0, 830, 0);
+  c.beginPath(); c.ellipse(948, 608, 36, 8, 0, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.ellipse(1028, 608, 44, 8, 0, 0, Math.PI * 2); c.fill();
+  const barrelG = c.createLinearGradient(921, 0, 975, 0);
   barrelG.addColorStop(0, '#54381c'); barrelG.addColorStop(0.5, '#7c5a30'); barrelG.addColorStop(1, '#46300f');
-  c.fillStyle = barrelG; rr(c, 776, 514, 54, 90, 13); c.fill();
+  c.fillStyle = barrelG; rr(c, 921, 514, 54, 90, 13); c.fill();
   c.strokeStyle = '#2a1a0c'; c.lineWidth = 3; c.stroke();
-  c.beginPath(); c.ellipse(803, 518, 24, 7, 0, 0, Math.PI * 2);
+  c.beginPath(); c.ellipse(948, 518, 24, 7, 0, 0, Math.PI * 2);
   c.fillStyle = '#8a6a3a'; c.fill(); c.stroke();
-  for (const yy of [536, 562, 588]) line(c, 778, yy, 828, yy);
-  c.fillStyle = '#7c5a30'; rr(c, 830, 552, 66, 52, 5); c.fill();
+  for (const yy of [536, 562, 588]) line(c, 923, yy, 973, yy);
+  c.fillStyle = '#7c5a30'; rr(c, 990, 552, 72, 52, 5); c.fill();
   c.strokeStyle = '#3a2410'; c.lineWidth = 3; c.stroke();
-  line(c, 830, 552, 896, 604); line(c, 896, 552, 830, 604);
+  line(c, 990, 552, 1062, 604); line(c, 1062, 552, 990, 604);
   c.strokeStyle = '#d9b878'; c.lineWidth = 5;
-  for (let i = 0; i < 3; i++) { c.beginPath(); c.ellipse(438, 602 - i * 7, 38 - i * 7, 12 - i * 2, 0, 0, Math.PI * 2); c.stroke(); }
+  for (let i = 0; i < 3; i++) { c.beginPath(); c.ellipse(498, 604 - i * 7, 38 - i * 7, 12 - i * 2, 0, 0, Math.PI * 2); c.stroke(); }
+  c.save();
+  c.translate(1026 - 863 * 1.12, 556 - 552 * 1.12); c.scale(1.12, 1.12);
   drawCat(c, t);
-  text(c, 'Moth', 863, 620, 13, GOLD_HI, 'center', 700, 'Verdana, sans-serif');
+  c.restore();
+  text(c, 'Moth', 1026, 612, 13, GOLD_HI, 'center', 700, 'Verdana, sans-serif');
 }
 
 // Moth, awake and sitting up on her crate, watching the lantern.
@@ -797,7 +816,7 @@ function drawKeeper(c, s, t) {
   } else if (stage === 2) {
     limb(c, [shR, [990, 486], [982, 450]], 24, SLEEVE);
     cuff(c, [990, 486], [982, 450]);
-    drawHammerIcon(c, 976, 404, 1.05);
+    drawHammerIcon(c, 994, 428, 1.0);
     hand(c, 982, 450);
     limb(c, [shL, [886, 394], [858, 362]], 24, SLEEVE);
     cuff(c, [886, 394], [858, 362]);
@@ -824,25 +843,18 @@ function drawKeeper(c, s, t) {
 // a vignette that leaves every label readable.
 function drawForeground(c, s, t) {
   c.fillStyle = '#241708';
-  c.fillRect(0, 0, PANEL_X, 24);
-  c.fillStyle = '#3a2410';
-  c.fillRect(0, 20, PANEL_X, 5);
   c.fillRect(0, 0, 15, BAR_Y);
-  c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineWidth = 2;
-  for (let x = 60; x < PANEL_X; x += 92) line(c, x, 3, x + 26, 21);
-  // Diagonal braces in the top corners.
-  limb(c, [[15, 108], [104, 24]], 17, '#2c1c0c');
-  limb(c, [[PANEL_X - 4, 104], [PANEL_X - 96, 24]], 17, '#2c1c0c');
-  // Hanging lanterns on short chains.
-  for (const [lx, ly, sc] of [[470, 104, 0.8], [968, 92, 0.72]]) {
+  c.fillRect(W - 15, 0, 15, BAR_Y);
+  // Hanging lanterns on short chains, clear of the HUD strip.
+  for (const [lx, ly, sc] of [[612, 128, 0.8], [1218, 122, 0.72]]) {
     c.strokeStyle = '#20242c'; c.lineWidth = 4;
-    line(c, lx, 24, lx, ly - 40 * sc);
+    line(c, lx, 64, lx, ly - 40 * sc);
     drawLantern(c, lx, ly, sc, t);
   }
   // Dust motes drifting through the lamp and lantern light.
   const r = rng(1234);
   for (let i = 0; i < 46; i++) {
-    const baseX = 180 + r() * 760;
+    const baseX = 180 + r() * 980;
     const baseY = 120 + r() * 420;
     const dx = Math.sin(t * 0.0004 + i * 1.7) * 9;
     const dy = Math.cos(t * 0.0003 + i * 2.3) * 7;
@@ -850,11 +862,11 @@ function drawForeground(c, s, t) {
     circ(c, baseX + dx, baseY + dy, 1.4 + r() * 1.8); c.fill();
   }
   // Vignette over the room only.
-  const vg = c.createRadialGradient(503, 317, 330, 503, 317, 760);
+  const vg = c.createRadialGradient(640, 330, 420, 640, 330, 880);
   vg.addColorStop(0, 'rgba(0,0,0,0)');
   vg.addColorStop(1, 'rgba(4,6,12,0.40)');
   c.fillStyle = vg;
-  c.fillRect(0, 0, PANEL_X, BAR_Y);
+  c.fillRect(0, 0, W, BAR_Y);
   void s;
 }
 
@@ -910,49 +922,49 @@ function drawItemIcon(c, item, x, y) {
   }
 }
 
-function drawPanel(c, s) {
-  const x = PANEL_X;
-  const g = c.createLinearGradient(x, 0, W, 0);
-  g.addColorStop(0, '#1a2233'); g.addColorStop(1, '#121826');
-  c.fillStyle = g; c.fillRect(x, 0, W - x, BAR_Y);
-  c.strokeStyle = GOLD; c.lineWidth = 3; line(c, x + 2, 0, x + 2, BAR_Y);
-  text(c, 'THE NINTH', x + 137, 44, 37, GOLD_HI, 'center');
-  text(c, 'BELL', x + 137, 84, 37, GOLD_HI, 'center');
-  text(c, '3 locks · 1 room · escape before dawn', x + 137, 116, 12.5, INK, 'center', 600, 'Verdana, sans-serif');
-  // Lock tracker: difficulty ramp I -> II -> III, readable at a glance.
+function drawHud(c, s) {
+  // Title strip across the top of the room, translucent so the tower
+  // stays one frame behind it.
+  const g = c.createLinearGradient(0, 0, 0, 66);
+  g.addColorStop(0, 'rgba(10,15,26,0.92)');
+  g.addColorStop(1, 'rgba(10,15,26,0.72)');
+  c.fillStyle = g; c.fillRect(0, 0, W, 66);
+  c.strokeStyle = 'rgba(232,182,76,0.7)'; c.lineWidth = 2.5;
+  line(c, 0, 66, W, 66);
+  text(c, 'THE NINTH BELL', 26, 26, 34, GOLD_HI, 'left');
+  text(c, '3 locks · 1 room · escape before dawn', 28, 52, 13.5, INK, 'left', 600, 'Verdana, sans-serif');
+  // Lock chips: the difficulty ramp I -> II -> III, state at a glance.
   const locks = [
-    ['I', 'Wheel Door', 'wind-rose N-E-S', s.drawerOpen],
-    ['II', 'Wall Safe', 'bottles → keypad', s.safeOpen],
-    ['III', 'Bell Gear', 'gear · chain · strike', s.escaped],
+    ['I', 'Wheel Door', '●○○ wind-rose', s.drawerOpen],
+    ['II', 'Wall Safe', '●●○ keypad', s.safeOpen],
+    ['III', 'Bell Gear', '●●● chain + strike', s.escaped],
   ];
   locks.forEach(([num, name, sub, done], i) => {
-    const y = 142 + i * 62;
+    const x = 408 + i * 196, y = 9;
     const active = !done && lockStage(s) === i;
-    rr(c, x + 18, y, 238, 52, 10);
-    c.fillStyle = done ? '#1e4426' : active ? '#4a3a16' : '#202a3e'; c.fill();
-    c.strokeStyle = done ? '#57d98a' : active ? GOLD : '#3a4a61'; c.lineWidth = active ? 3.5 : 2; c.stroke();
-    circ(c, x + 48, y + 26, 19);
+    rr(c, x, y, 186, 48, 10);
+    c.fillStyle = done ? 'rgba(30,68,38,0.95)' : active ? 'rgba(74,58,22,0.95)' : 'rgba(32,42,62,0.9)'; c.fill();
+    c.strokeStyle = done ? '#57d98a' : active ? GOLD_HI : '#3a4a61'; c.lineWidth = active ? 3.5 : 2; c.stroke();
+    circ(c, x + 27, y + 24, 17);
     c.fillStyle = done ? '#57d98a' : active ? GOLD : '#31405a'; c.fill();
-    text(c, done ? '✓' : num, x + 48, y + 27, done ? 20 : 16, '#141c2a', 'center');
-    text(c, `Lock ${num} — ${name}`, x + 78, y + 18, 16.5, INK, 'left');
-    text(c, sub, x + 78, y + 38, 12.5, 'rgba(243,229,195,0.75)', 'left', 600, 'Verdana, sans-serif');
+    text(c, done ? '✓' : num, x + 27, y + 25, done ? 18 : 14, '#141c2a', 'center');
+    text(c, `Lock ${num} ${name}`, x + 52, y + 17, 15.5, INK, 'left');
+    text(c, sub, x + 52, y + 36, 11.5, 'rgba(243,229,195,0.8)', 'left', 600, 'Verdana, sans-serif');
   });
-  // Timer + mistakes.
-  text(c, `⏱ ${formatTime(s.escaped && s.escapeTime !== null ? s.escapeTime : s.elapsed)}`, x + 66, 348, 21, INK, 'center', 700, 'Verdana, sans-serif');
-  text(c, `locks ${locksSolved(s)}/3`, x + 196, 348, 17, GOLD_HI, 'center', 700, 'Verdana, sans-serif');
-  // Named clue log.
-  text(c, 'CLUE LOG', x + 137, 382, 16, GOLD_HI, 'center');
-  c.strokeStyle = 'rgba(232,182,76,0.5)'; c.lineWidth = 2;
-  line(c, x + 28, 396, x + 246, 396);
-  s.log.slice(-5).forEach((entry, i) => {
-    const y = 418 + i * 36;
-    c.fillStyle = GOLD; circ(c, x + 30, y, 3.5); c.fill();
-    wrapText(c, entry, x + 42, y, 212, 13.5, INK);
+  text(c, `⏱ ${formatTime(s.escaped && s.escapeTime !== null ? s.escapeTime : s.elapsed)}`,
+    1128, 24, 22, INK, 'center', 700, 'Verdana, sans-serif');
+  text(c, `locks ${locksSolved(s)}/3 · seen ${s.examined.length}/8`, 1128, 50, 12.5, GOLD_HI, 'center', 700, 'Verdana, sans-serif');
+  // Clue log: a small card pinned over the wall above the door.
+  const entries = s.log.slice(-3);
+  rr(c, 20, 78, 262, 30 + entries.length * 24, 10);
+  c.fillStyle = 'rgba(12,18,30,0.86)'; c.fill();
+  c.strokeStyle = 'rgba(232,182,76,0.65)'; c.lineWidth = 2; c.stroke();
+  text(c, 'CLUE LOG', 36, 94, 13, GOLD_HI, 'left', 700, 'Verdana, sans-serif');
+  entries.forEach((entry, i) => {
+    const y = 118 + i * 24;
+    c.fillStyle = GOLD; circ(c, 38, y, 3.2); c.fill();
+    text(c, entry, 50, y, 13, INK, 'left', 600, 'Verdana, sans-serif');
   });
-  // Controls footer.
-  text(c, `examined ${s.examined.length}/8 · click the room`, x + 137, 588, 12.5, 'rgba(243,229,195,0.85)', 'center', 600, 'Verdana, sans-serif');
-  text(c, 'click objects · H hint · R restart', x + 137, 606, 12.5, 'rgba(243,229,195,0.7)', 'center', 600, 'Verdana, sans-serif');
-  text(c, 'keys 0-9 work the keypad', x + 137, 624, 12.5, 'rgba(243,229,195,0.7)', 'center', 600, 'Verdana, sans-serif');
 }
 
 function wrapText(c, s, x, y, maxW, size, color) {
@@ -974,33 +986,34 @@ function wrapText(c, s, x, y, maxW, size, color) {
 function drawInventory(c, s) {
   c.fillStyle = '#141a28'; c.fillRect(0, BAR_Y, W, H - BAR_Y);
   c.strokeStyle = GOLD; c.lineWidth = 3; line(c, 0, BAR_Y + 2, W, BAR_Y + 2);
-  text(c, 'INVENTORY', 74, BAR_Y + 24, 15, GOLD_HI, 'center');
-  text(c, 'of finds', 74, BAR_Y + 46, 12, 'rgba(243,229,195,0.7)', 'center', 600, 'Verdana, sans-serif');
+  text(c, 'INVENTORY', 74, BAR_Y + 34, 16, GOLD_HI, 'center');
+  text(c, 'of finds', 74, BAR_Y + 58, 12.5, 'rgba(243,229,195,0.7)', 'center', 600, 'Verdana, sans-serif');
+  text(c, 'H hint · R restart', 74, BAR_Y + 82, 11, 'rgba(243,229,195,0.55)', 'center', 600, 'Verdana, sans-serif');
   const order = ['key', 'note', 'lamp', 'gear', 'hammer'];
   order.forEach((item, i) => {
-    const x = 150 + i * 118, y = BAR_Y + 10;
+    const x = 146 + i * 148, y = BAR_Y + 7;
     const has = s.inventory.includes(item);
     const sel = s.selected === item;
-    rr(c, x, y, 106, 66, 10);
+    rr(c, x, y, 136, 88, 11);
     c.fillStyle = sel ? '#4a3a16' : has ? '#26324a' : '#1a2233'; c.fill();
     c.strokeStyle = sel ? GOLD_HI : has ? GOLD : '#33415c'; c.lineWidth = sel ? 4 : 2.5; c.stroke();
     if (has) {
-      drawItemIcon(c, item, x + 53, y + 26);
-      text(c, ITEMS[item].name, x + 53, y + 58, 12, INK, 'center', 700, 'Verdana, sans-serif');
+      drawItemIcon(c, item, x + 68, y + 34);
+      text(c, ITEMS[item].name, x + 68, y + 74, 14, INK, 'center', 700, 'Verdana, sans-serif');
     } else {
-      text(c, '?', x + 53, y + 28, 26, 'rgba(243,229,195,0.35)', 'center');
-      text(c, 'not found', x + 53, y + 56, 11.5, 'rgba(243,229,195,0.4)', 'center', 600, 'Verdana, sans-serif');
+      text(c, '?', x + 68, y + 34, 30, 'rgba(243,229,195,0.35)', 'center');
+      text(c, 'not found', x + 68, y + 72, 12.5, 'rgba(243,229,195,0.4)', 'center', 600, 'Verdana, sans-serif');
     }
   });
   // Message strip on the right of the bar.
-  wrapText(c, s.message, 762, BAR_Y + 26, 496, 15, '#ffe9b8');
+  wrapText(c, s.message, 902, BAR_Y + 30, 356, 16, '#ffe9b8');
 }
 
 function drawSafeCloseup(c, s, t) {
   // Dim the room, bring the safe and bottles close (The Room style).
   c.fillStyle = 'rgba(6,10,18,0.72)';
-  c.fillRect(0, 0, PANEL_X, BAR_Y);
-  const x = 250, y = 92, w = 500, h = 470;
+  c.fillRect(0, 0, W, BAR_Y);
+  const x = 390, y = 92, w = 500, h = 470;
   rr(c, x, y, w, h, 18);
   const g = c.createLinearGradient(x, y, x + w, y + h);
   g.addColorStop(0, '#2c3850'); g.addColorStop(1, '#1a2233');
@@ -1064,8 +1077,8 @@ function closeButton(c, x, y) {
 // the short-short-long rhythm as three big pills, hammer strike.
 function drawWinchCloseup(c, s, t) {
   c.fillStyle = 'rgba(6,10,18,0.74)';
-  c.fillRect(0, 0, PANEL_X, BAR_Y);
-  const x = 160, y = 64, w = 680, h = 512;
+  c.fillRect(0, 0, W, BAR_Y);
+  const x = 300, y = 64, w = 680, h = 512;
   rr(c, x, y, w, h, 18);
   const g = c.createLinearGradient(x, y, x + w, y + h);
   g.addColorStop(0, '#2c3850'); g.addColorStop(1, '#182136');
@@ -1081,27 +1094,27 @@ function drawWinchCloseup(c, s, t) {
   c.fillStyle = WOOD;
   c.fillRect(x + 66, y + 108, 8, 300); c.fillRect(x + 396, y + 108, 8, 300);
   // Drum with rope wraps behind the great gear.
-  circ(c, 350, 316, 128); c.fillStyle = '#4a2d16'; c.fill();
+  circ(c, 490, 316, 128); c.fillStyle = '#4a2d16'; c.fill();
   c.strokeStyle = '#2a1a0c'; c.lineWidth = 5; c.stroke();
   c.strokeStyle = 'rgba(217,184,120,0.7)'; c.lineWidth = 5;
-  for (let i = 0; i < 4; i++) { circ(c, 350, 316, 96 + i * 10); c.stroke(); }
+  for (let i = 0; i < 4; i++) { circ(c, 490, 316, 96 + i * 10); c.stroke(); }
   // Meshing gears: the great wheel and its pinion, turned by the pulls.
   const turn = s.chainInput.length * 0.55 + (s.chainReady || s.escaped ? 0.35 : 0);
-  drawGearIcon(c, 350, 316, 104, GOLD, turn);
-  drawGearIcon(c, 492, 234, 58, '#c98f2e', -turn * 1.8 + 0.18);
+  drawGearIcon(c, 490, 316, 104, GOLD, turn);
+  drawGearIcon(c, 632, 234, 58, '#c98f2e', -turn * 1.8 + 0.18);
   c.fillStyle = '#26324a';
   for (let i = 0; i < 5; i++) {
     const a = turn + (i / 5) * Math.PI * 2;
-    circ(c, 350 + Math.cos(a) * 62, 316 + Math.sin(a) * 62, 13); c.fill();
+    circ(c, 490 + Math.cos(a) * 62, 316 + Math.sin(a) * 62, 13); c.fill();
   }
-  circ(c, 350, 316, 24); c.fillStyle = '#7c5a24'; c.fill();
+  circ(c, 490, 316, 24); c.fillStyle = '#7c5a24'; c.fill();
   c.strokeStyle = '#4a2c08'; c.lineWidth = 4; c.stroke();
-  circ(c, 350, 316, 9); c.fillStyle = GOLD_HI; c.fill();
-  circ(c, 492, 234, 14); c.fillStyle = '#7c5a24'; c.fill(); c.stroke();
+  circ(c, 490, 316, 9); c.fillStyle = GOLD_HI; c.fill();
+  circ(c, 632, 234, 14); c.fillStyle = '#7c5a24'; c.fill(); c.stroke();
   // The pull chain: individual links down to a big ring, keeper's
   // sleeve reaching in from the right to grip it.
   const pullY = s.chainInput.length * 16 + (s.chainReady ? 22 : 0);
-  const chainX = 660;
+  const chainX = 800;
   c.strokeStyle = '#c8d2e0'; c.lineWidth = 4;
   for (let ly = y + 96; ly < 392 + pullY; ly += 21) {
     c.beginPath(); c.ellipse(chainX, ly, 8, 12, (Math.round(ly / 21) % 2) * 0.5 - 0.25, 0, Math.PI * 2); c.stroke();
@@ -1142,8 +1155,8 @@ function drawWinchCloseup(c, s, t) {
 // Lock I up close: the wheel dial big enough to turn by hand.
 function drawWheelCloseup(c, s) {
   c.fillStyle = 'rgba(6,10,18,0.74)';
-  c.fillRect(0, 0, PANEL_X, BAR_Y);
-  const x = 230, y = 64, w = 540, h = 512;
+  c.fillRect(0, 0, W, BAR_Y);
+  const x = 370, y = 64, w = 540, h = 512;
   rr(c, x, y, w, h, 18);
   const g = c.createLinearGradient(x, y, x + w, y + h);
   g.addColorStop(0, '#2c3850'); g.addColorStop(1, '#182136');
@@ -1196,7 +1209,7 @@ function drawWheelCloseup(c, s) {
 
 function drawEscaped(c, s) {
   if (!s.escaped) return;
-  const x = 196, y = 470;
+  const x = 360, y = 470;
   rr(c, x, y, 560, 104, 16);
   c.fillStyle = 'rgba(20,26,40,0.88)'; c.fill();
   c.strokeStyle = GOLD_HI; c.lineWidth = 4; c.stroke();
@@ -1215,9 +1228,12 @@ export function draw(c, s, t = 0) {
   drawShelfAndDesk(c, s, t);
   drawSafe(c, s, t);
   drawBellAndWinch(c, s, t);
+  c.save();
+  c.translate(1152 - 952 * 1.08, BAR_Y - 628 * 1.08); c.scale(1.08, 1.08);
   drawKeeper(c, s, t);
+  c.restore();
   drawForeground(c, s, t);
-  drawPanel(c, s);
+  drawHud(c, s);
   drawInventory(c, s);
   if (s.focus === 'safe' && !s.safeOpen) drawSafeCloseup(c, s, t);
   if (s.focus === 'winch') drawWinchCloseup(c, s, t);
@@ -1230,62 +1246,62 @@ export function draw(c, s, t = 0) {
 export function hotspots(s) {
   const spots = [];
   if (s.focus === 'safe' && !s.safeOpen) {
-    const x = 250, y = 92;
+    const x = 390, y = 92;
     spots.push({ id: 'close', x: x + 500 - 48, y: y + 8, w: 40, h: 40 });
     const kx = x + 150, ky = y + 238;
     ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '✓'].forEach((d, i) => {
       spots.push({ id: `key:${d}`, x: kx + (i % 3) * 62, y: ky + 38 + Math.floor(i / 3) * 42, w: 54, h: 36 });
     });
     digitsBottles(spots, x + 92, y + 84, 86, 52, 98);
-    spots.push({ id: 'close', x: 0, y: 0, w: PANEL_X, h: BAR_Y });
+    spots.push({ id: 'close', x: 0, y: 0, w: W, h: BAR_Y });
     return spots;
   }
   if (s.focus === 'note') {
-    spots.push({ id: 'close', x: 218 + 570 - 48, y: 96 + 8, w: 40, h: 40 });
-    spots.push({ id: 'close', x: 0, y: 0, w: PANEL_X, h: BAR_Y });
+    spots.push({ id: 'close', x: 355 + 570 - 48, y: 96 + 8, w: 40, h: 40 });
+    spots.push({ id: 'close', x: 0, y: 0, w: W, h: BAR_Y });
     return spots;
   }
   if (s.focus === 'winch') {
-    spots.push({ id: 'close', x: 160 + 680 - 48, y: 64 + 8, w: 40, h: 40 });
-    spots.push({ id: 'bell', x: 700, y: 462, w: 124, h: 104 });
-    spots.push({ id: 'chain', x: 600, y: 130, w: 120, h: 330 });
-    spots.push({ id: 'close', x: 0, y: 0, w: PANEL_X, h: BAR_Y });
+    spots.push({ id: 'close', x: 300 + 680 - 48, y: 64 + 8, w: 40, h: 40 });
+    spots.push({ id: 'bell', x: 840, y: 462, w: 124, h: 104 });
+    spots.push({ id: 'chain', x: 740, y: 130, w: 120, h: 330 });
+    spots.push({ id: 'close', x: 0, y: 0, w: W, h: BAR_Y });
     return spots;
   }
   if (s.focus === 'wheel' && !s.drawerOpen) {
-    spots.push({ id: 'close', x: 230 + 540 - 48, y: 64 + 8, w: 40, h: 40 });
-    spots.push({ id: 'wheel:N', x: 464, y: 144, w: 72, h: 72 });
-    spots.push({ id: 'wheel:E', x: 596, y: 276, w: 72, h: 72 });
-    spots.push({ id: 'wheel:S', x: 464, y: 408, w: 72, h: 72 });
-    spots.push({ id: 'wheel:W', x: 332, y: 276, w: 72, h: 72 });
-    spots.push({ id: 'close', x: 0, y: 0, w: PANEL_X, h: BAR_Y });
+    spots.push({ id: 'close', x: 370 + 540 - 48, y: 64 + 8, w: 40, h: 40 });
+    spots.push({ id: 'wheel:N', x: 604, y: 144, w: 72, h: 72 });
+    spots.push({ id: 'wheel:E', x: 736, y: 276, w: 72, h: 72 });
+    spots.push({ id: 'wheel:S', x: 604, y: 408, w: 72, h: 72 });
+    spots.push({ id: 'wheel:W', x: 472, y: 276, w: 72, h: 72 });
+    spots.push({ id: 'close', x: 0, y: 0, w: W, h: BAR_Y });
     return spots;
   }
-  spots.push({ id: 'examine:cat', x: 824, y: 452, w: 82, h: 104 });
-  spots.push({ id: 'examine:keeper', x: 898, y: 276, w: 108, h: 358 });
-  spots.push({ id: 'examine:clock', x: 252, y: 32, w: 84, h: 84 });
-  spots.push({ id: 'examine:map', x: 444, y: 282, w: 84, h: 104 });
-  spots.push({ id: 'examine:books', x: 482, y: 196, w: 52, h: 66 });
-  spots.push({ id: 'examine:barrel', x: 796, y: 514, w: 34, h: 90 });
-  spots.push({ id: 'examine:chart', x: 292, y: 406, w: 126, h: 40 });
-  spots.push({ id: 'examine:telescope', x: 690, y: 322, w: 96, h: 44 });
+  spots.push({ id: 'examine:cat', x: 986, y: 452, w: 84, h: 104 });
+  spots.push({ id: 'examine:keeper', x: 1094, y: 240, w: 116, h: 378 });
+  spots.push({ id: 'examine:clock', x: 316, y: 76, w: 84, h: 84 });
+  spots.push({ id: 'examine:map', x: 552, y: 318, w: 84, h: 104 });
+  spots.push({ id: 'examine:books', x: 548, y: 244, w: 52, h: 66 });
+  spots.push({ id: 'examine:barrel', x: 921, y: 514, w: 34, h: 90 });
+  spots.push({ id: 'examine:chart', x: 346, y: 414, w: 126, h: 40 });
+  spots.push({ id: 'examine:telescope', x: 840, y: 362, w: 96, h: 44 });
   // Wheel dial compass points.
-  const cx = 122, cy = 380;
+  const cx = 129, cy = 410;
   spots.push({ id: 'wheel:N', x: cx - 20, y: cy - 88, w: 40, h: 40 });
   spots.push({ id: 'wheel:E', x: cx + 48, y: cy - 20, w: 40, h: 40 });
   spots.push({ id: 'wheel:S', x: cx - 20, y: cy + 48, w: 40, h: 40 });
   spots.push({ id: 'wheel:W', x: cx - 88, y: cy - 20, w: 40, h: 40 });
-  spots.push({ id: 'door', x: 34, y: 128, w: 176, h: 412 });
-  digitsBottles(spots, 248, 148 + 6, 60, 44, 96);
-  spots.push({ id: 'safe', x: 526, y: 188, w: 124, h: 170 });
-  spots.push({ id: 'desk', x: 228, y: 400, w: 268, h: 140 });
-  spots.push({ id: 'chain', x: 736, y: 440, w: 56, h: 190 });
-  spots.push({ id: 'winch', x: 598, y: 452, w: 150, h: 170 });
-  spots.push({ id: 'bell', x: 660, y: 120, w: 272, h: 280 });
-  spots.push({ id: 'window', x: 648, y: 54, w: 238, h: 300 });
+  spots.push({ id: 'door', x: 30, y: 172, w: 198, h: 392 });
+  digitsBottles(spots, 302, 196 + 6, 60, 44, 96);
+  spots.push({ id: 'safe', x: 644, y: 204, w: 184, h: 196 });
+  spots.push({ id: 'desk', x: 282, y: 408, w: 308, h: 140 });
+  spots.push({ id: 'chain', x: 882, y: 440, w: 56, h: 190 });
+  spots.push({ id: 'winch', x: 744, y: 452, w: 150, h: 170 });
+  spots.push({ id: 'bell', x: 808, y: 150, w: 308, h: 300 });
+  spots.push({ id: 'window', x: 798, y: 78, w: 304, h: 332 });
   // Inventory slots.
   ['key', 'note', 'lamp', 'gear', 'hammer'].forEach((item, i) => {
-    spots.push({ id: `item:${item}`, x: 150 + i * 118, y: BAR_Y + 10, w: 106, h: 66 });
+    spots.push({ id: `item:${item}`, x: 146 + i * 148, y: BAR_Y + 7, w: 136, h: 88 });
   });
   return spots;
 }
@@ -1302,8 +1318,8 @@ export function hitTest(s, x, y) {
 
 function drawJournal(c, s) {
   c.fillStyle = 'rgba(6,10,18,0.72)';
-  c.fillRect(0, 0, PANEL_X, BAR_Y);
-  const x = 218, y = 96, w = 570, h = 440;
+  c.fillRect(0, 0, W, BAR_Y);
+  const x = 355, y = 96, w = 570, h = 440;
   rr(c, x, y, w, h, 14);
   c.fillStyle = '#e9d9ae'; c.fill();
   c.strokeStyle = '#8a6a3a'; c.lineWidth = 5; c.stroke();

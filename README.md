@@ -28,9 +28,9 @@ and his cat Moth sits on her crate and watches.
 The room itself is the progress bar. Every lock you open changes it:
 lamp lit, safe open, gear seated, bell swinging in first light. The
 keeper changes with it too, from lantern raised at the door to a wave
-at the rescue rope when the bell finally speaks. Your finds sit in the
-inventory bar along the bottom, and the clue log on the right names
-everything you have worked out so far.
+at the rescue rope when the bell finally speaks. The room fills the
+whole frame now — title, lock chips and the clue log sit on the wall
+as overlays, and your finds ride in big slots along the bottom.
 
 Lean in where it matters. Click the door and the wheel dial fills the
 frame, big enough to turn by hand. Click the safe for its keypad and
@@ -59,12 +59,13 @@ network, no libraries, nothing to install.
 
 - `game/src/state.js` — the whole three-lock chain as pure state, no
   DOM, so the tests can walk it from slammed door to rescue rope.
-- `game/src/render.js` — the illustrated room on one canvas: stone
-  courses, rain on the arch window, signal bottles, glowing keypad,
-  the bell under its beam, the keeper in the foreground with his
-  lantern, Moth awake on her crate, and the three close-ups.
+- `game/src/render.js` — the illustrated room on one canvas, edge to
+  edge: perspective stone walls, rain on the arch window, signal
+  bottles, glowing keypad, the bell under its beam, the keeper in
+  the foreground with his lantern, Moth awake on her crate, the HUD
+  overlays, and the three close-ups.
 - `game/src/main.js` — input, the timer, and the synthesised sound.
-- `test/bell.test.mjs` — twelve tests over the chain, the screenshot
+- `test/bell.test.mjs` — thirteen tests over the chain, the screenshot
   states and the click regions, close-ups included:
   `node --test test/bell.test.mjs`.
 

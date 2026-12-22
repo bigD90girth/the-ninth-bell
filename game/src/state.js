@@ -238,8 +238,9 @@ export function shotState(name) {
   if (name === 'cover') {
     turnWheel(s, 'N'); turnWheel(s, 'E'); turnWheel(s, 'S');
     touchBottle(s, 0); touchBottle(s, 1); touchBottle(s, 2); touchBottle(s, 3);
+    for (const d of SAFE_CODE) pressKeypad(s, d);
     s.focus = null;
-    s.message = 'The bottles read 4-1-7-9. The safe is waiting.';
+    s.message = 'Safe open, gear and hammer in hand. The winch is next.';
   } else if (name === 'keypad') {
     turnWheel(s, 'N'); turnWheel(s, 'E'); turnWheel(s, 'S');
     touchBottle(s, 0); touchBottle(s, 1); touchBottle(s, 2); touchBottle(s, 3);

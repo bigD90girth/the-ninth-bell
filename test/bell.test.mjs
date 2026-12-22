@@ -108,7 +108,8 @@ test('inventory selection and hints follow the current lock', () => {
 test('screenshot states are real played states', () => {
   const cover = shotState('cover');
   assert.equal(cover.drawerOpen, true);
-  assert.equal(cover.inventory.length, 3);
+  assert.equal(cover.safeOpen, true);
+  assert.equal(cover.inventory.length, 5);
   assert.equal(cover.codeSeen, true);
   const keypad = shotState('keypad');
   assert.equal(keypad.focus, 'safe');
@@ -123,24 +124,24 @@ test('screenshot states are real played states', () => {
 
 test('hotspots cover wheel, bottles, safe, chain, bell, inventory', () => {
   const s = throughLock1(newGame());
-  assert.equal(hitTest(s, 122, 292), 'wheel:N');
-  assert.equal(hitTest(s, 122, 448), 'wheel:S');
-  assert.equal(hitTest(s, 268, 200), 'bottle:0');
-  assert.equal(hitTest(s, 586, 260), 'safe');
-  assert.equal(hitTest(s, 764, 520), 'chain');
-  assert.equal(hitTest(s, 796, 260), 'bell');
-  assert.equal(hitTest(s, 200, 677), 'item:key');
+  assert.equal(hitTest(s, 129, 336), 'wheel:N');
+  assert.equal(hitTest(s, 129, 484), 'wheel:S');
+  assert.equal(hitTest(s, 322, 250), 'bottle:0');
+  assert.equal(hitTest(s, 712, 290), 'safe');
+  assert.equal(hitTest(s, 910, 520), 'chain');
+  assert.equal(hitTest(s, 962, 290), 'bell');
+  assert.equal(hitTest(s, 214, 669), 'item:key');
   s.focus = 'safe';
-  assert.equal(hitTest(s, 427, 386), 'key:1');
+  assert.equal(hitTest(s, 567, 386), 'key:1');
   assert.ok(hotspots(s).length > 10);
 });
 
 test('winch close-up: chain, strike and close are clickable', () => {
   const s = shotState('winch');
-  assert.equal(hitTest(s, 660, 300), 'chain');
-  assert.equal(hitTest(s, 660, 452), 'chain', 'the ring itself');
-  assert.equal(hitTest(s, 762, 514), 'bell', 'strike button');
-  assert.equal(hitTest(s, 812, 92), 'close');
+  assert.equal(hitTest(s, 800, 300), 'chain');
+  assert.equal(hitTest(s, 800, 452), 'chain', 'the ring itself');
+  assert.equal(hitTest(s, 902, 514), 'bell', 'strike button');
+  assert.equal(hitTest(s, 952, 92), 'close');
   assert.equal(hitTest(s, 60, 300), 'close', 'backdrop steps back');
   // Pulling inside the close-up still walks the rhythm.
   pullChain(s, 'long');
@@ -152,19 +153,19 @@ test('winch close-up: chain, strike and close are clickable', () => {
 test('wheel close-up: big compass points turn the dial', () => {
   const s = newGame();
   s.focus = 'wheel';
-  assert.equal(hitTest(s, 500, 180), 'wheel:N');
-  assert.equal(hitTest(s, 632, 312), 'wheel:E');
-  assert.equal(hitTest(s, 500, 444), 'wheel:S');
-  assert.equal(hitTest(s, 368, 312), 'wheel:W');
-  assert.equal(hitTest(s, 742, 92), 'close');
+  assert.equal(hitTest(s, 640, 180), 'wheel:N');
+  assert.equal(hitTest(s, 772, 312), 'wheel:E');
+  assert.equal(hitTest(s, 640, 444), 'wheel:S');
+  assert.equal(hitTest(s, 508, 312), 'wheel:W');
+  assert.equal(hitTest(s, 882, 92), 'close');
   turnWheel(s, 'N'); turnWheel(s, 'E'); turnWheel(s, 'S');
   assert.equal(s.drawerOpen, true);
 });
 
 test('keeper and cat are examinable in the room', () => {
   const s = newGame();
-  assert.equal(hitTest(s, 952, 470), 'examine:keeper');
-  assert.equal(hitTest(s, 863, 500), 'examine:cat');
+  assert.equal(hitTest(s, 1152, 470), 'examine:keeper');
+  assert.equal(hitTest(s, 1026, 500), 'examine:cat');
   examine(s, 'keeper');
   assert.match(s.message, /lantern in hand/);
   assert.equal(s.examined.length, 1);
@@ -180,4 +181,13 @@ test('examining props and journal pages unlock with the locks', () => {
   assert.equal(journalPages(s).length, 3);
   assert.equal(gradeFor(200, 0).startsWith('S'), true);
   assert.equal(gradeFor(900, 5).startsWith('C'), true);
+});
+
+test('full-bleed layout: HUD chips, clue card and inventory span the frame', () => {
+  const s = shotState('cover');
+  assert.equal(locksSolved(s), 2);
+  // Inventory slots run wider than the old panel layout allowed.
+  assert.equal(hitTest(s, 214 + 4 * 148, 669), 'item:hammer');
+  // The keeper stands in the right foreground, clear of the winch.
+  assert.equal(hitTest(s, 818, 520), 'winch');
 });
