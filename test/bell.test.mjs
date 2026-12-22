@@ -2,10 +2,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  CLIMB_PULLS, SAFE_CODE, STRIKE_WINDOWS, clearKeypad, climbRope, collectStar,
-  examine, fitGear, formatTime, gradeFor, hint, journalPages, locksSolved,
-  newGame, pressKeypad, pullChain, selectItem, shotState, strikeBell,
-  swingPosition, touchBottle, turnWheel,
+  CLIMB_PULLS, EXAMINABLES, ITEMS, SAFE_CODE, STRIKE_WINDOWS, alignScope,
+  clearKeypad, climbRope, collectStar, examine, fitGear, flashSignal,
+  formatTime, gradeFor, hint, journalPages, locksSolved, newGame,
+  pressKeypad, pullChain, selectItem, shotState, strikeBell, swingPosition,
+  touchBottle, turnTideGate, turnWheel,
 } from '../game/src/state.js';
 import { hitTest, hotspots } from '../game/src/render.js';
 
@@ -30,7 +31,7 @@ test('lock I: wrong point resets, N-E-S opens drawer and lights lamp', () => {
   throughLock1(s);
   assert.equal(s.drawerOpen, true);
   assert.equal(s.lampOn, true);
-  assert.deepEqual(s.inventory, ['key', 'note', 'lamp']);
+  assert.deepEqual(s.inventory, ['key', 'note', 'lamp', 'chart']);
   assert.equal(locksSolved(s), 1);
 });
 
@@ -66,7 +67,7 @@ test('lock III: gear needs the safe first, chain order matters', () => {
   assert.equal(s.gearFitted, false);
   pullChain(s, 'short');
   assert.equal(s.chainInput.length, 0);
-  const s2 = throughLock2(newGame());
+  const s2 = harbourReady(throughLock2(newGame()));
   pullChain(s2, 'short');
   assert.equal(s2.chainInput.length, 0, 'no gear yet');
   fitGear(s2);
@@ -82,12 +83,70 @@ test('lock III: gear needs the safe first, chain order matters', () => {
   assert.equal(s2.resonance, 0);
 });
 
+function harbourReady(s) {
+  alignScope(s, 'SE');
+  turnTideGate(s); turnTideGate(s); turnTideGate(s);
+  flashSignal(s, 'long'); flashSignal(s, 'short'); flashSignal(s, 'long');
+  return s;
+}
 function cocked() {
-  const s = throughLock2(newGame());
+  const s = harbourReady(throughLock2(newGame()));
   fitGear(s);
   pullChain(s, 'short'); pullChain(s, 'short'); pullChain(s, 'long');
   return s;
 }
+
+test('harbour chain: telescope, tide gate and signal lamp gate the bell', () => {
+  const s = throughLock2(newGame());
+  // Signal before scope: no pattern known, no progress, no mistake.
+  flashSignal(s, 'long');
+  assert.equal(s.signalInput.length, 0);
+  assert.equal(s.mistakes, 0);
+  // Wrong bearings show real views but do not align.
+  alignScope(s, 'E');
+  assert.equal(s.scopeAligned, false);
+  assert.match(s.message, /lighthouse/);
+  alignScope(s, 'S');
+  assert.match(s.message, /reef/);
+  alignScope(s, 'SE');
+  assert.equal(s.scopeAligned, true);
+  assert.match(s.message, /long, short, long/);
+  // Tide gate climbs notch by notch and locks at HIGH.
+  turnTideGate(s);
+  assert.equal(s.tideHigh, false);
+  turnTideGate(s);
+  assert.equal(s.tideHigh, false);
+  turnTideGate(s);
+  assert.equal(s.tideHigh, true);
+  turnTideGate(s);
+  assert.equal(s.tideLevel, 3, 'locked at the top notch');
+  // Wrong flash resets and costs; the boat's pattern answers.
+  flashSignal(s, 'short');
+  assert.equal(s.signalInput.length, 0);
+  assert.equal(s.mistakes, 1);
+  flashSignal(s, 'long'); flashSignal(s, 'short');
+  assert.equal(s.signalSent, false);
+  flashSignal(s, 'long');
+  assert.equal(s.signalSent, true);
+});
+
+test('chain refuses to ring at an empty reef until the harbour is ready', () => {
+  const s = throughLock2(newGame());
+  fitGear(s);
+  pullChain(s, 'short');
+  assert.equal(s.chainInput.length, 0);
+  assert.equal(s.mistakes, 0, 'a refusal, not a mistake');
+  assert.match(s.message, /telescope/);
+  alignScope(s, 'SE');
+  pullChain(s, 'short');
+  assert.match(s.message, /tide gate/);
+  turnTideGate(s); turnTideGate(s); turnTideGate(s);
+  pullChain(s, 'short');
+  assert.match(s.message, /signal lamp/);
+  flashSignal(s, 'long'); flashSignal(s, 'short'); flashSignal(s, 'long');
+  pullChain(s, 'short'); pullChain(s, 'short'); pullChain(s, 'long');
+  assert.equal(s.chainReady, true);
+});
 
 test('timed strikes: off-centre misses cost, centre hits build resonance and dawn', () => {
   const s = cocked();
@@ -169,12 +228,20 @@ test('screenshot states are real played states', () => {
   const cover = shotState('cover');
   assert.equal(cover.drawerOpen, true);
   assert.equal(cover.safeOpen, true);
-  assert.equal(cover.inventory.length, 5);
+  assert.equal(cover.inventory.length, 6);
   assert.equal(cover.codeSeen, true);
   const keypad = shotState('keypad');
   assert.equal(keypad.focus, 'safe');
   assert.equal(keypad.keypadInput, '41');
   assert.equal(cover.resonance, 2, 'cover is mid-climax');
+  assert.equal(cover.scopeAligned, true);
+  assert.equal(cover.tideHigh, true);
+  assert.equal(cover.signalSent, true);
+  const scope = shotState('scope');
+  assert.equal(scope.focus, 'scope');
+  assert.equal(scope.scopeBearing, 'SE');
+  assert.equal(scope.scopeAligned, true);
+  assert.equal(scope.signalSent, false, 'pattern read, not yet sent');
   assert.equal(cover.chainReady, true);
   assert.equal(cover.stars.length, 2);
   const winch = shotState('winch');
@@ -189,9 +256,10 @@ test('screenshot states are real played states', () => {
   assert.equal(dawn.stars.length, 3);
   // The HUD "seen" count tracks progression across the four states.
   assert.equal(keypad.examined.length, 3);
-  assert.equal(cover.examined.length, 5);
-  assert.equal(winch.examined.length, 6);
-  assert.equal(dawn.examined.length, 8);
+  assert.equal(scope.examined.length, 6);
+  assert.equal(cover.examined.length, 7);
+  assert.equal(winch.examined.length, 8);
+  assert.equal(dawn.examined.length, 12);
 });
 
 test('hotspots cover wheel, bottles, safe, chain, bell, inventory', () => {
@@ -202,7 +270,7 @@ test('hotspots cover wheel, bottles, safe, chain, bell, inventory', () => {
   assert.equal(hitTest(s, 712, 290), 'safe');
   assert.equal(hitTest(s, 910, 520), 'chain');
   assert.equal(hitTest(s, 962, 290), 'bell');
-  assert.equal(hitTest(s, 214, 669), 'item:key');
+  assert.equal(hitTest(s, 204, 669), 'item:key');
   s.focus = 'safe';
   assert.equal(hitTest(s, 567, 386), 'key:1');
   assert.ok(hotspots(s).length > 10);
@@ -251,6 +319,10 @@ test('examining props and journal pages unlock with the locks', () => {
   assert.equal(journalPages(s).length, 1);
   throughLock2(s);
   assert.equal(journalPages(s).length, 3);
+  hint(s);
+  assert.match(s.message, /telescope/);
+  harbourReady(s);
+  assert.equal(journalPages(s).length, 4);
   assert.equal(gradeFor(200, 0).startsWith('S'), true);
   assert.equal(gradeFor(900, 5).startsWith('C'), true);
 });
@@ -258,20 +330,41 @@ test('examining props and journal pages unlock with the locks', () => {
 test('full-bleed layout: HUD chips, clue card and inventory span the frame', () => {
   const s = shotState('cover');
   assert.equal(locksSolved(s), 2);
-  // Inventory slots run wider than the old panel layout allowed.
-  assert.equal(hitTest(s, 214 + 4 * 148, 669), 'item:hammer');
+  // Six inventory slots span the bar, star chart among them.
+  assert.equal(hitTest(s, 204 + 3 * 124, 669), 'item:chart');
+  assert.equal(hitTest(s, 204 + 5 * 124, 669), 'item:hammer');
   // The keeper stands in the right foreground, clear of the winch.
   assert.equal(hitTest(s, 818, 520), 'winch');
 });
 
-test('honest counts: 31 room hotspots, stars and rope clickable', () => {
+test('scope close-up: bearing buttons swing the glass', () => {
+  const s = shotState('scope');
+  assert.equal(hitTest(s, 412, 515), 'bearing:NE');
+  assert.equal(hitTest(s, 732, 515), 'bearing:SE');
+  assert.equal(hitTest(s, 892, 515), 'bearing:S');
+  assert.equal(hitTest(s, 952, 92), 'close');
+  alignScope(s, 'NE');
+  assert.equal(s.scopeBearing, 'NE');
+});
+
+test('honest counts: 39 room hotspots, 6 items, 12 props, stars and rope clickable', () => {
   const cover = shotState('cover');
-  assert.equal(hotspots(cover).length, 31);
+  assert.equal(hotspots(cover).length, 39);
+  assert.equal(Object.keys(ITEMS).length, 6);
+  assert.equal(Object.keys(EXAMINABLES).length, 12);
+  assert.equal(hitTest(cover, 866, 394), 'scope');
+  assert.equal(hitTest(cover, 692, 470), 'tide');
+  assert.equal(hitTest(cover, 553, 420), 'signal');
+  assert.equal(hitTest(cover, 129, 247), 'examine:porthole');
+  assert.equal(hitTest(cover, 267, 267), 'examine:jars');
+  assert.equal(hitTest(cover, 267, 334), 'examine:herbs');
+  assert.equal(hitTest(cover, 264, 414), 'examine:candle');
+  assert.equal(hitTest(cover, 499, 597), 'examine:coil');
   assert.equal(hitTest(cover, 618, 578), 'star:rose');
   assert.equal(hitTest(cover, 574, 232), 'star:shelf');
   assert.equal(hitTest(cover, 1012, 580), 'star:crate');
   const dawn = shotState('dawn');
   assert.equal(hitTest(dawn, 1058, 300), 'rope');
   assert.equal(hitTest(dawn, 640, 576), 'rope', 'climb pill');
-  assert.equal(Object.keys(cover.inventory).length, 5);
+  assert.equal(cover.inventory.length, 6);
 });

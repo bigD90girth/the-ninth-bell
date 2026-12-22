@@ -11,11 +11,16 @@
 //   Lock III the bell gear    — fit the gear, pull short-short-long,
 //                               then strike the ninth bell
 //
-// Lock III is the long one: gear, chain rhythm, then three hammer
-// strikes timed to the swinging bell. Each true strike builds the
-// resonance and pulls dawn up over the harbour in stages. On the
-// third the rescue rope drops, and you still have to climb it —
-// five pulls, keeper and Moth and all — before you are out.
+// Lock III is the long one, and the harbour has to be ready before
+// the bell is worth ringing: align the telescope on the dawn star to
+// spot the rescue boat and learn her flash pattern, crank the tide
+// gate to high water so she can cross the reef, flash the signal
+// lamp back at her — long, short, long — then fit the gear, pull
+// the chain, and strike the swinging bell three times true. Each
+// hit builds the resonance and pulls dawn up over the harbour in
+// stages. On the third the rescue rope drops, and you still have
+// to climb it — five pulls, keeper and Moth and all — before you
+// are out. Ten chained steps from wheel to rope.
 
 export const WIND_SEQUENCE = ['N', 'E', 'S'];
 export const SAFE_CODE = '4179';
@@ -25,6 +30,14 @@ export const CHAIN_SEQUENCE = ['short', 'short', 'long'];
 export const STRIKE_WINDOWS = [0.42, 0.36, 0.30];
 export const RESONANCE_GOAL = 3;
 export const CLIMB_PULLS = 5;
+// The harbour chain inside Lock III. The star chart in the drawer
+// marks the dawn star south-east; the boat under it flashes her
+// pattern, and the tide gate has to stand at high water before she
+// can cross the reef and answer the bell with a rope.
+export const BEARINGS = ['NE', 'E', 'SE', 'S'];
+export const DAWN_BEARING = 'SE';
+export const SIGNAL_SEQUENCE = ['long', 'short', 'long'];
+export const TIDE_LEVELS = ['EBB', 'LOW', 'RISING', 'HIGH'];
 // Three brass stars the keeper hid around the room. Pure collectible:
 // find all three and the log says so, nothing else changes.
 export const STARS = {
@@ -46,6 +59,7 @@ export const ITEMS = {
   gear: { name: 'Bell Gear', blurb: 'Nine teeth, one chipped. It belongs on the winch.' },
   hammer: { name: 'Bell Hammer', blurb: 'Felt-wrapped, heavy enough to wake the harbour.' },
   lamp: { name: 'Oil Lamp', blurb: 'Lit when the drawer opened. It makes the labels readable.' },
+  chart: { name: 'Star Chart', blurb: 'The dawn star stands south-east, over the reef. Align the telescope there.' },
 };
 
 export function newGame() {
@@ -63,7 +77,13 @@ export function newGame() {
     codeSeen: false,
     keypadInput: '',
     safeOpen: false,
-    // Lock III
+    // Lock III — the harbour first, then the bell
+    scopeBearing: null,
+    scopeAligned: false,
+    tideLevel: 0,
+    tideHigh: false,
+    signalInput: [],
+    signalSent: false,
     gearFitted: false,
     chainInput: [],
     chainReady: false,
@@ -80,7 +100,7 @@ export function newGame() {
     hintLevel: 0,
     mistakes: 0,
     message: 'Find a way out before dawn. Start with the wheel door.',
-    focus: null, // 'safe' | 'note' | 'winch' | 'wheel' | null
+    focus: null, // 'safe' | 'note' | 'winch' | 'wheel' | 'scope' | null
     examined: [],
     stars: [],
     grade: null,
@@ -131,9 +151,10 @@ export function turnWheel(state, point) {
   give(state, 'key');
   give(state, 'note');
   give(state, 'lamp');
+  give(state, 'chart');
   log(state, 'Clue found: Wind Rose (N-E-S)');
   log(state, 'Lock I open: desk drawer');
-  return say(state, 'The desk drawer springs open and the oil lamp catches. A bronze key and the keeper\'s note.');
+  return say(state, 'The desk drawer springs open and the oil lamp catches. A bronze key, the keeper\'s note, and a star chart.');
 }
 
 // --- Lock IIa: light the signal bottles; their labels spell the code.
@@ -173,7 +194,63 @@ export function clearKeypad(state) {
   return say(state, 'Keypad cleared.');
 }
 
-// --- Lock IIIa: fit the gear (needs the bronze key to open the housing).
+// --- Lock IIIa: align the telescope on the dawn star. The chart
+// says south-east; every other bearing shows you something real but
+// useless, and the right one finds the rescue boat and her pattern.
+const SCOPE_VIEWS = {
+  NE: 'North-east: empty sea and the last of the rain. No boat.',
+  E: 'Due east: the lighthouse, sweeping its beam over black water.',
+  S: 'Due south: the reef, white water over rock. Nothing can cross that at ebb tide.',
+};
+export function alignScope(state, bearing) {
+  if (!BEARINGS.includes(bearing)) return state;
+  if (!state.drawerOpen) return say(state, 'Too dark to read the star chart. The room needs its lamp first.');
+  state.scopeBearing = bearing;
+  if (bearing !== DAWN_BEARING) return say(state, SCOPE_VIEWS[bearing]);
+  if (!state.scopeAligned) {
+    state.scopeAligned = true;
+    log(state, 'Telescope aligned: dawn star SE');
+    log(state, 'Boat flashes: long, short, long');
+  }
+  return say(state, 'South-east, under the dawn star: the rescue boat, riding the swell. She flashes long, short, long.');
+}
+
+// --- Lock IIIb: crank the tide gate to high water. The marker
+// climbs one notch per turn and locks at the top — the boat needs
+// the reef covered before she can come in.
+export function turnTideGate(state) {
+  if (state.tideHigh) return say(state, 'The tide gate stands locked at high water. The reef is covered.');
+  state.tideLevel = Math.min(TIDE_LEVELS.length - 1, state.tideLevel + 1);
+  const level = TIDE_LEVELS[state.tideLevel];
+  if (level === 'HIGH') {
+    state.tideHigh = true;
+    log(state, 'Tide gate: HIGH water');
+    return say(state, 'The gate wheel clunks home at HIGH. Water pours over the reef — the boat can cross now.');
+  }
+  return say(state, `The tide marker climbs to ${level}. The reef still shows its teeth. Keep cranking.`);
+}
+
+// --- Lock IIIc: flash the signal lamp back at the boat, in the
+// pattern she sent. Tap for a short flash, hold for a long one.
+export function flashSignal(state, kind) {
+  if (state.signalSent) return say(state, 'The boat has answered. She is coming in over the reef.');
+  if (!state.scopeAligned) return say(state, 'Flash at what? You do not know her pattern yet — the telescope first.');
+  const expected = SIGNAL_SEQUENCE[state.signalInput.length];
+  if (kind !== expected) {
+    state.signalInput = [];
+    state.mistakes += 1;
+    return say(state, 'The lamp sputters out of turn. She flashed long, short, long. Again.');
+  }
+  state.signalInput.push(kind);
+  if (state.signalInput.length < SIGNAL_SEQUENCE.length) {
+    return say(state, `Flash sent: ${state.signalInput.join(', ')} ...`);
+  }
+  state.signalSent = true;
+  log(state, 'Signal sent: long, short, long');
+  return say(state, 'Long, short, long — and out on the water, a light answers. She is turning for the tower.');
+}
+
+// --- Lock IIId: fit the gear (needs the bronze key to open the housing).
 export function fitGear(state) {
   if (state.gearFitted) return say(state, 'The gear sits true on the winch shaft.');
   if (!state.inventory.includes('gear')) return say(state, 'The winch shaft is bare. A gear belongs here.');
@@ -184,11 +261,19 @@ export function fitGear(state) {
   return say(state, 'Key turns, housing opens, gear drops onto the shaft with a deep clunk.');
 }
 
-// --- Lock IIIb: pull the chain short, short, long (the keeper's note).
+// --- Lock IIIe: pull the chain short, short, long (the keeper's note).
 export function pullChain(state, kind) {
   if (state.escaped) return state;
   if (!state.gearFitted) return say(state, 'The chain rattles uselessly. The winch has no gear.');
   if (state.chainReady) return say(state, 'The bell hangs cocked and ready. Strike it.');
+  if (!state.scopeAligned || !state.tideHigh || !state.signalSent) {
+    const missing = [
+      !state.scopeAligned && 'align the telescope (dawn star, south-east)',
+      !state.tideHigh && 'crank the tide gate to HIGH',
+      !state.signalSent && 'flash the signal lamp (long, short, long)',
+    ].filter(Boolean).join(', then ');
+    return say(state, `Ringing now summons nobody. First: ${missing}.`);
+  }
   const expected = CHAIN_SEQUENCE[state.chainInput.length];
   if (kind !== expected) {
     state.chainInput = [];
@@ -204,7 +289,7 @@ export function pullChain(state, kind) {
   return say(state, 'The bell is swinging. Strike it as it crosses the centre — three true hits and it speaks.');
 }
 
-// --- Lock IIIc: three hammer strikes timed to the swing. `timing`
+// --- Lock IIIf: three hammer strikes timed to the swing. `timing`
 // is the bell's swing position (-1..1) at the moment of the strike;
 // near the centre is a true hit. Each hit builds resonance and dawn.
 export function strikeBell(state, nowSeconds = 0, timing = 0) {
@@ -282,7 +367,7 @@ export function useSelectedOn(state, target, nowSeconds = 0, timing = 0) {
 const HINTS = [
   'The floor carving by the door is not decoration. Turn the wheel to its points, in order.',
   'Light every signal bottle on the shelf, then read their labels left to right.',
-  'Fit the gear to the winch, pull the chain the way the note says, then strike the bell.',
+  'The harbour first: telescope on the dawn star, tide gate to HIGH, signal lamp long-short-long. Then gear, chain, hammer.',
   'Short, short, long. Tap the chain twice, then hold it. Then time the hammer to the swing.',
 ];
 
@@ -296,6 +381,14 @@ export function hint(state) {
     state.hintLevel += 1;
     log(state, 'Hint taken');
     return say(state, 'Strike the bell as it crosses the centre of its swing. Three true hits build the resonance.');
+  }
+  if (state.safeOpen && !state.chainReady) {
+    state.hintLevel += 1;
+    log(state, 'Hint taken');
+    if (!state.scopeAligned) return say(state, 'Click the telescope on the sill and swing it south-east, where the star chart puts the dawn star.');
+    if (!state.tideHigh) return say(state, 'Crank the tide gate by the winch until the marker locks at HIGH. The boat needs the reef covered.');
+    if (!state.signalSent) return say(state, 'Flash the signal lamp on the desk the way the boat flashed: hold, tap, hold. Long, short, long.');
+    if (!state.gearFitted) return say(state, 'Fit the gear to the winch, then pull the chain short, short, long.');
   }
   const stage = Math.min(lockStage(state), HINTS.length - 1);
   state.hintLevel += 1;
@@ -311,7 +404,7 @@ export function formatTime(seconds) {
 // Deterministic states for the four screenshots. These are real game
 // states reached by playing the chain, not mock-ups. Each state also
 // examines the props a player would have looked at by that point, so
-// the HUD "seen" count tracks progression instead of reading 0/8.
+// the HUD "seen" count tracks progression instead of reading 0/12.
 export function shotState(name) {
   const s = newGame();
   s.elapsed = 214;
@@ -321,21 +414,27 @@ export function shotState(name) {
     touchBottle(s, 0); touchBottle(s, 1); touchBottle(s, 2); touchBottle(s, 3);
     for (const d of SAFE_CODE) pressKeypad(s, d);
   };
+  const harbourReady = () => {
+    alignScope(s, 'SE');
+    turnTideGate(s); turnTideGate(s); turnTideGate(s);
+    flashSignal(s, 'long'); flashSignal(s, 'short'); flashSignal(s, 'long');
+  };
   const cockBell = () => {
+    harbourReady();
     fitGear(s);
     pullChain(s, 'short'); pullChain(s, 'short'); pullChain(s, 'long');
   };
   if (name === 'cover') {
     // Mid-climax: bell swinging wide at resonance 2, dawn half up,
     // locks I and II open, Lock III live, inventory full.
-    look('keeper', 'cat', 'clock', 'map', 'books');
+    look('keeper', 'cat', 'clock', 'map', 'books', 'herbs', 'candle');
     throughSafe();
     collectStar(s, 'rose'); collectStar(s, 'shelf');
     cockBell();
     strikeBell(s, 214, 0);
     strikeBell(s, 214, 0.05);
     s.focus = null;
-    s.message = 'Two true hits — the bell is singing and dawn is coming. One more, on the centre.';
+    s.message = 'Boat signalled, tide high, two true hits — the bell is singing. One more, on the centre.';
   } else if (name === 'keypad') {
     look('keeper', 'cat', 'clock');
     turnWheel(s, 'N'); turnWheel(s, 'E'); turnWheel(s, 'S');
@@ -344,9 +443,19 @@ export function shotState(name) {
     collectStar(s, 'rose');
     s.focus = 'safe';
     s.message = 'Keypad: ●●○○ — the bottles spell the rest.';
+  } else if (name === 'scope') {
+    // The telescope close-up, aligned on the dawn star: the rescue
+    // boat in the glass and her flash pattern read off.
+    look('keeper', 'cat', 'clock', 'map', 'books', 'herbs');
+    throughSafe();
+    collectStar(s, 'rose');
+    alignScope(s, 'E');
+    alignScope(s, 'SE');
+    s.focus = 'scope';
+    s.message = 'South-east, under the dawn star: the boat. She flashes long, short, long.';
   } else if (name === 'winch') {
     // The swing close-up: resonance 1 banked, strike window live.
-    look('keeper', 'cat', 'clock', 'map', 'books', 'barrel');
+    look('keeper', 'cat', 'clock', 'map', 'books', 'barrel', 'herbs', 'candle');
     throughSafe();
     collectStar(s, 'rose'); collectStar(s, 'shelf');
     cockBell();
@@ -355,7 +464,7 @@ export function shotState(name) {
     s.message = 'Resonance 1 of 3. Strike as the bell crosses the green.';
   } else if (name === 'dawn') {
     // Full dawn, rope down, three pulls up the climb with Moth aboard.
-    look('keeper', 'cat', 'clock', 'map', 'books', 'barrel', 'chart', 'telescope');
+    look('keeper', 'cat', 'clock', 'map', 'books', 'barrel', 'chart', 'porthole', 'jars', 'herbs', 'candle', 'coil');
     throughSafe();
     collectStar(s, 'rose'); collectStar(s, 'shelf'); collectStar(s, 'crate');
     cockBell();
@@ -367,16 +476,20 @@ export function shotState(name) {
   return s;
 }
 
-// --- Examining the room: eight props tell the keeper's story.
+// --- Examining the room: twelve props tell the keeper's story.
 export const EXAMINABLES = {
   keeper: 'The keeper himself, lantern in hand. He points at whichever lock is next and says nothing.',
   cat: 'Moth the tower cat sits up, wide awake, and watches the keeper\'s lantern.',
   clock: 'Five to nine. The ninth bell is due, and the keeper is not here to ring it.',
   map: 'The harbour chart: reef, channel, and a red ring round this tower.',
-  books: 'Tide tables, a signal-flag codebook, and a novel with the last page torn out.',
+  books: 'Tide tables, open at today: high water at dawn. The gate marker wants its top notch.',
   barrel: 'Salt pork and lamp oil. The keeper provisions for a long winter.',
   chart: 'Last night\'s log: "Wind rising. Door bolted. Bell ready." Then nothing.',
-  telescope: 'Through the glass: one boat, far out, riding the swell toward the reef.',
+  porthole: 'Through the porthole: cliff path, wet stone, and the door chain drawn tight from outside.',
+  jars: 'Pickled eggs, lamp wicks, and a jar labelled only "for Moth". She has read it.',
+  herbs: 'Dried sea lavender and rosemary, hung where the draught can argue with them.',
+  candle: 'A stub of candle in a brass sconce, burned down to a keeper\'s patience.',
+  coil: 'A coil of good rope, tarred and ready. Not the rope you need. That one comes by boat.',
 };
 
 export function examine(state, id) {
@@ -384,7 +497,7 @@ export function examine(state, id) {
   if (!line) return state;
   if (!state.examined.includes(id)) {
     state.examined.push(id);
-    log(state, `Examined: ${id} (${state.examined.length}/8)`);
+    log(state, `Examined: ${id} (${state.examined.length}/${Object.keys(EXAMINABLES).length})`);
   }
   return say(state, line);
 }
@@ -398,7 +511,10 @@ export function journalPages(state) {
     pages.push('Page two — "Bottles on the shelf, green to pink. Read the labels and the safe will listen. Four numbers, no more."');
   }
   if (state.safeOpen) {
-    pages.push('Page three — "Gear on the winch, chain short, short, long, then strike her as she crosses centre, three times true. She has never once failed to answer."');
+    pages.push('Page three — "Boat first, bell second. Telescope south-east to the dawn star, tide gate to HIGH, lamp long-short-long. Ring before that and you are shouting at an empty reef."');
+  }
+  if (state.signalSent) {
+    pages.push('Page four — "Gear on the winch, chain short, short, long, then strike her as she crosses centre, three times true. She has never once failed to answer."');
   }
   if (state.escaped) {
     pages.push('Last page — "If you are reading this at dawn, the bell did its work. Mind Moth. She owns the tower."');

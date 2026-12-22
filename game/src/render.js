@@ -3,7 +3,7 @@
 // desk, and the great bronze bell under its beam, with the title,
 // lock chips and clue log as overlays on the wall. The room itself
 // is the progress bar — lamp, safe-light, gear, dawn.
-import { ITEMS, STRIKE_WINDOWS, formatTime, journalPages, lockStage, locksSolved, swingPosition } from './state.js';
+import { BEARINGS, EXAMINABLES, ITEMS, SIGNAL_SEQUENCE, STRIKE_WINDOWS, TIDE_LEVELS, formatTime, journalPages, lockStage, locksSolved, swingPosition } from './state.js';
 
 export const W = 1280;
 export const H = 720;
@@ -82,6 +82,18 @@ function drawWall(c, s, t) {
     c.fillStyle = `rgba(${r() > 0.5 ? '255,240,210' : '0,0,10'},${0.03 + r() * 0.05})`;
     c.fillRect(r() * W, r() * 540, 3 + r() * 14, 2 + r() * 4);
   }
+  // Cracks wandering down the stone, moss creeping up from the floor.
+  c.strokeStyle = 'rgba(0,0,0,0.4)'; c.lineWidth = 1.6;
+  for (const [cx0, cy0, len] of [[252, 90, 130], [640, 70, 96], [760, 300, 120], [430, 330, 84]]) {
+    c.beginPath(); c.moveTo(cx0, cy0);
+    let px = cx0, py = cy0;
+    for (let i = 0; i < 6; i++) { px += (r() - 0.5) * 26; py += len / 6; c.lineTo(px, py); }
+    c.stroke();
+  }
+  for (let i = 0; i < 40; i++) {
+    c.fillStyle = `rgba(70,110,60,${0.10 + r() * 0.16})`;
+    c.beginPath(); c.ellipse(r() * W, 470 + r() * 44, 8 + r() * 20, 4 + r() * 6, 0, 0, Math.PI * 2); c.fill();
+  }
   // Perspective: side walls and a ceiling closing over the back wall,
   // so the room reads as a round tower you are standing inside.
   c.fillStyle = 'rgba(8,12,22,0.55)';
@@ -107,6 +119,20 @@ function drawWall(c, s, t) {
   c.beginPath(); c.ellipse(905, 592, 224, 27, 0, 0, Math.PI * 2); c.stroke();
   c.strokeStyle = 'rgba(232,182,76,0.5)'; c.lineWidth = 2;
   c.beginPath(); c.ellipse(905, 592, 172, 19, 0, 0, Math.PI * 2); c.stroke();
+  // Woven diamonds along the rug, squashed by perspective.
+  for (let i = 0; i < 9; i++) {
+    const rx = 905 - 176 + i * 44, ry = 592;
+    c.beginPath();
+    c.moveTo(rx, ry - 9); c.lineTo(rx + 13, ry); c.lineTo(rx, ry + 9); c.lineTo(rx - 13, ry);
+    c.closePath();
+    c.fillStyle = i % 2 ? 'rgba(232,182,76,0.55)' : 'rgba(243,229,195,0.4)';
+    c.fill();
+  }
+  c.fillStyle = 'rgba(232,182,76,0.7)';
+  for (let i = 0; i < 22; i++) {
+    const a = (i / 22) * Math.PI * 2;
+    circ(c, 905 + Math.cos(a) * 233, 592 + Math.sin(a) * 30, 2.6); c.fill();
+  }
   if (s.lampOn) {
     const lg = c.createRadialGradient(360, 400, 30, 360, 400, 560);
     lg.addColorStop(0, 'rgba(255,176,66,0.34)');
@@ -176,6 +202,31 @@ function drawWindow(c, s, t) {
     const yy = y + 212 + r2() * 82;
     c.fillRect(x + 20 + r2() * (w - 60), yy, 8 + r2() * 26, 2);
   }
+  // The dawn star, south-east over the reef: bright enough to steer
+  // a telescope by, fading as the sky pales.
+  if (s.dawn < 0.92) {
+    const sxp = x + 242, syp = y + 66;
+    const sg = c.createRadialGradient(sxp, syp, 1, sxp, syp, 30);
+    sg.addColorStop(0, `rgba(255,244,200,${0.9 * (1 - s.dawn)})`);
+    sg.addColorStop(1, 'rgba(255,244,200,0)');
+    c.fillStyle = sg; circ(c, sxp, syp, 30); c.fill();
+    drawStarShape(c, sxp, syp, 9, `rgba(255,240,190,${1 - s.dawn * 0.8})`, null);
+  }
+  // Reef rocks breaking the surface, foam round their feet. At high
+  // water they drown and the channel opens.
+  const reefY = y + 268 + (s.tideHigh ? 16 : 0);
+  c.fillStyle = '#0a1826';
+  for (const [rx, rw, rh] of [[x + 196, 44, 18], [x + 238, 34, 13], [x + 160, 28, 11]]) {
+    c.beginPath();
+    c.moveTo(rx, reefY); c.lineTo(rx + rw * 0.3, reefY - rh);
+    c.lineTo(rx + rw * 0.65, reefY - rh * 0.7); c.lineTo(rx + rw, reefY);
+    c.closePath(); c.fill();
+  }
+  c.strokeStyle = 'rgba(230,244,255,0.65)'; c.lineWidth = 2;
+  for (let i = 0; i < 7; i++) {
+    const fx = x + 156 + i * 20, fy = reefY + 3 + (i % 2) * 4;
+    c.beginPath(); c.arc(fx, fy, 8, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke();
+  }
   // Distant lighthouse + sweeping beam, a harbour boat.
   c.fillStyle = '#0d1b2e';
   c.fillRect(x + 18, y + 150, 16, 62);
@@ -191,13 +242,34 @@ function drawWindow(c, s, t) {
   c.fillStyle = bg;
   c.beginPath(); c.moveTo(0, 0); c.lineTo(195, -26); c.lineTo(195, 26); c.closePath(); c.fill();
   c.restore();
+  // The rescue boat: far out until she is signalled, then she comes
+  // in over the reef, bigger in the glass, lamp lit, wake behind her.
+  const boatIn = s.signalSent || s.ropeDropped || s.escaped;
+  const bx0 = boatIn ? x + 150 : x + 138, by0 = boatIn ? y + 246 : y + 252;
+  const bs = boatIn ? 1.45 : 1;
+  c.save(); c.translate(bx0, by0); c.scale(bs, bs);
+  if (boatIn) {
+    c.strokeStyle = 'rgba(230,244,255,0.7)'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(-6, 16); c.quadraticCurveTo(-34, 20, -58, 15); c.stroke();
+    c.beginPath(); c.moveTo(-2, 19); c.quadraticCurveTo(-26, 24, -46, 21); c.stroke();
+  }
   c.fillStyle = '#081426';
   c.beginPath();
-  c.moveTo(x + 138, y + 252); c.lineTo(x + 196, y + 252); c.lineTo(x + 184, y + 266); c.lineTo(x + 148, y + 266);
+  c.moveTo(0, 0); c.lineTo(58, 0); c.lineTo(46, 14); c.lineTo(10, 14);
   c.closePath(); c.fill();
-  c.fillRect(x + 164, y + 224, 4, 28);
-  c.beginPath(); c.moveTo(x + 168, y + 226); c.lineTo(x + 168, y + 250); c.lineTo(x + 190, y + 250); c.closePath();
+  c.fillRect(26, -28, 4, 28);
+  c.beginPath(); c.moveTo(30, -26); c.lineTo(30, -2); c.lineTo(52, -2); c.closePath();
   c.fillStyle = mix('#9fb6cc', '#fff6e0', s.dawn); c.fill();
+  c.beginPath(); c.moveTo(26, -24); c.lineTo(26, -2); c.lineTo(10, -2); c.closePath();
+  c.fillStyle = mix('#7e97b2', '#f2e2c0', s.dawn); c.fill();
+  if (s.scopeAligned || boatIn) {
+    // Her signal lamp, answering across the water.
+    const lg2 = c.createRadialGradient(28, -34, 1, 28, -34, 17);
+    lg2.addColorStop(0, 'rgba(255,226,154,0.95)'); lg2.addColorStop(1, 'rgba(255,226,154,0)');
+    c.fillStyle = lg2; circ(c, 28, -34, 17); c.fill();
+    circ(c, 28, -34, 3.4); c.fillStyle = '#fff3b0'; c.fill();
+  }
+  c.restore();
   if (s.dawn < 0.9) {
     // Rain needling the glass, slanting in off the sea, easing off
     // as dawn comes up.
@@ -233,12 +305,30 @@ function drawWindow(c, s, t) {
   line(c, x + w / 2, y + 8, x + w / 2, y + h);
   line(c, x + 4, y + 150, x + w - 4, y + 150);
   line(c, x + 4, y + 232, x + w - 4, y + 232);
-  // Sill with a telescope and a gull.
+  // Sill with the brass telescope on its tripod, and a gull.
   c.fillStyle = WOOD_D; c.fillRect(x - 14, y + h, w + 28, 16);
-  c.save(); c.translate(x + 52, y + h - 8); c.rotate(-0.5);
-  c.fillStyle = '#b98a3e'; c.fillRect(0, -6, 74, 12);
-  c.fillStyle = '#7c5a24'; c.fillRect(58, -8, 18, 16);
+  c.strokeStyle = '#3a2410'; c.lineWidth = 5; c.lineCap = 'round';
+  line(c, x + 66, y + h - 34, x + 44, y + h + 2);
+  line(c, x + 66, y + h - 34, x + 88, y + h + 2);
+  line(c, x + 66, y + h - 34, x + 66, y + h + 2);
+  c.lineCap = 'butt';
+  c.save(); c.translate(x + 66, y + h - 38); c.rotate(s.scopeAligned ? -0.62 : -0.38);
+  const tg = c.createLinearGradient(0, -11, 0, 11);
+  tg.addColorStop(0, '#e0aa4e'); tg.addColorStop(0.5, '#b98a3e'); tg.addColorStop(1, '#7c5a24');
+  c.fillStyle = tg; rr(c, -34, -10, 104, 20, 8); c.fill();
+  c.strokeStyle = '#4a2c08'; c.lineWidth = 2.5; c.stroke();
+  c.fillStyle = '#5e3c1e'; c.fillRect(52, -13, 20, 26);
+  circ(c, 72, 0, 9); c.fillStyle = '#bfe0ff'; c.fill();
+  c.strokeStyle = GOLD_HI; c.lineWidth = 2.5; c.stroke();
+  c.fillStyle = '#3a2410'; c.fillRect(-46, -6, 14, 12);
+  c.fillStyle = 'rgba(255,244,200,0.5)'; c.fillRect(-30, -7, 76, 4);
   c.restore();
+  // Status pill under the sill, clear of the winch label.
+  rr(c, x - 62, y + h + 9, 142, 26, 9);
+  c.fillStyle = 'rgba(10,16,26,0.9)'; c.fill();
+  c.strokeStyle = s.scopeAligned ? '#57d98a' : GOLD; c.lineWidth = 2; c.stroke();
+  text(c, s.scopeAligned ? 'TELESCOPE ✓ SE' : 'TELESCOPE · align SE', x + 9, y + h + 23,
+    12.5, s.scopeAligned ? '#a8e69a' : INK, 'center', 700, 'Verdana, sans-serif');
   c.fillStyle = '#e8ecf2';
   c.beginPath(); c.ellipse(x + 206, y + h - 12, 17, 10, 0, 0, Math.PI * 2); c.fill();
   circ(c, x + 220, y + h - 22, 7); c.fill();
@@ -427,6 +517,130 @@ function drawShelfAndDesk(c, s, t) {
   c.beginPath(); c.moveTo(564, 396); c.bezierCurveTo(586, 356, 600, 380, 624, 342); c.stroke();
   circ(c, 616, 352, 6); c.strokeStyle = '#b84a4a'; c.stroke();
   text(c, 'HARBOUR', 594, 336, 11, '#5e4a24', 'center');
+  // The narrow wall between door and shelf: jars, hanging herbs, a
+  // candle sconce. The room was lived in before it was a puzzle.
+  c.fillStyle = WOOD_D; c.fillRect(234, 284, 66, 9);
+  c.fillStyle = WOOD; c.fillRect(234, 284, 66, 4);
+  const jarCols = ['#7e9a5e', '#b8641a', '#5e7e9a'];
+  jarCols.forEach((col, i) => {
+    const jx = 240 + i * 21;
+    c.fillStyle = col; rr(c, jx, 252, 17, 32, 5); c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(jx + 3, 256, 4, 22);
+    c.fillStyle = '#8a6a3a'; c.fillRect(jx + 2, 246, 13, 8);
+    c.fillStyle = '#f3e5c3'; c.fillRect(jx + 3, 264, 11, 9);
+  });
+  // Herb bundles on twine under the shelf.
+  for (const hx of [252, 282]) {
+    c.strokeStyle = '#8a6a3a'; c.lineWidth = 2;
+    line(c, hx, 293, hx, 308);
+    for (let i = 0; i < 9; i++) {
+      const a = -0.9 + i * 0.22;
+      c.strokeStyle = i % 2 ? '#5e7e46' : '#7e9a5e'; c.lineWidth = 3.4; c.lineCap = 'round';
+      line(c, hx, 310, hx + Math.sin(a) * 17, 310 + Math.cos(a) * 40);
+    }
+    c.lineCap = 'butt';
+    c.fillStyle = '#b84a3a'; c.fillRect(hx - 6, 306, 12, 7);
+  }
+  // Candle sconce, flame leaning in the draught.
+  c.fillStyle = '#31456e'; rr(c, 248, 436, 30, 8, 3); c.fill();
+  c.strokeStyle = '#31456e'; c.lineWidth = 4;
+  line(c, 263, 436, 263, 452);
+  c.fillStyle = '#f3e5c3'; rr(c, 256, 404, 14, 34, 4); c.fill();
+  c.fillStyle = 'rgba(180,140,90,0.6)'; c.fillRect(256, 404, 14, 6);
+  const cfl = 1 + Math.sin(t * 0.016 + 2) * 0.14;
+  const cg = c.createRadialGradient(263, 394, 2, 263, 394, 44);
+  cg.addColorStop(0, 'rgba(255,205,110,0.7)'); cg.addColorStop(1, 'rgba(255,160,50,0)');
+  c.fillStyle = cg; circ(c, 263, 394, 44); c.fill();
+  c.fillStyle = '#ffb84d';
+  c.beginPath(); c.ellipse(265, 394, 5.5 * cfl, 11 * cfl, 0.18, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#fff0bc';
+  c.beginPath(); c.ellipse(264, 397, 2.6, 5.5, 0.18, 0, Math.PI * 2); c.fill();
+  // The signal lamp on the desk corner: brass box, shuttered lens,
+  // flash progress over it. Tap for short, hold for long.
+  const slx = 522, sly = 392;
+  if (s.signalSent) {
+    const bg2 = c.createRadialGradient(slx + 31, sly + 26, 4, slx + 31, sly + 26, 96);
+    bg2.addColorStop(0, 'rgba(255,226,154,0.75)'); bg2.addColorStop(1, 'rgba(255,226,154,0)');
+    c.fillStyle = bg2; circ(c, slx + 31, sly + 26, 96); c.fill();
+    // Beam raking up toward the window and the boat beyond it.
+    c.fillStyle = 'rgba(255,226,154,0.16)';
+    c.beginPath();
+    c.moveTo(slx + 52, sly + 18); c.lineTo(1030, 210); c.lineTo(1052, 268); c.lineTo(slx + 56, sly + 36);
+    c.closePath(); c.fill();
+  }
+  c.fillStyle = '#2c2118'; rr(c, slx, sly + 48, 62, 8, 3); c.fill();
+  const slg = c.createLinearGradient(slx, sly, slx + 62, sly);
+  slg.addColorStop(0, '#8a5f22'); slg.addColorStop(0.5, '#c98f2e'); slg.addColorStop(1, '#6e430f');
+  c.fillStyle = slg; rr(c, slx + 4, sly + 6, 54, 44, 8); c.fill();
+  c.strokeStyle = '#4a2c08'; c.lineWidth = 3; c.stroke();
+  c.strokeStyle = '#4a2c08'; c.lineWidth = 4;
+  c.beginPath(); c.arc(slx + 31, sly + 6, 13, Math.PI, 0); c.stroke();
+  circ(c, slx + 31, sly + 28, 16);
+  c.fillStyle = s.signalSent ? '#fff3b0' : s.signalInput.length ? '#ffd166' : '#33506b'; c.fill();
+  c.strokeStyle = '#4a2c08'; c.lineWidth = 3.5; c.stroke();
+  c.strokeStyle = 'rgba(74,44,8,0.8)'; c.lineWidth = 2.4;
+  for (const dy of [-9, 0, 9]) line(c, slx + 17, sly + 28 + dy, slx + 45, sly + 28 + dy);
+  // Flash progress: long, short, long.
+  SIGNAL_SEQUENCE.forEach((kind, i) => {
+    const done = s.signalSent || s.signalInput.length > i;
+    const px2 = slx + 12 + i * 19, py2 = sly - 12;
+    rr(c, px2 - (kind === 'long' ? 8 : 4), py2 - 4, kind === 'long' ? 16 : 8, 8, 4);
+    c.fillStyle = done ? '#57d98a' : '#26324a'; c.fill();
+    c.strokeStyle = GOLD; c.lineWidth = 1.6; c.stroke();
+  });
+  rr(c, slx - 2, sly + 60, 70, 24, 8);
+  c.fillStyle = 'rgba(10,16,26,0.9)'; c.fill();
+  c.strokeStyle = s.signalSent ? '#57d98a' : GOLD; c.lineWidth = 2; c.stroke();
+  text(c, s.signalSent ? 'SIGNAL ✓' : 'SIGNAL', slx + 33, sly + 73, 12.5,
+    s.signalSent ? '#a8e69a' : INK, 'center', 700, 'Verdana, sans-serif');
+}
+
+// The tide gate: a brass plate, a glass tube that fills notch by
+// notch, a crank wheel. Locked at HIGH, the reef drowns and the
+// rescue boat can come in.
+function drawTideGate(c, s) {
+  const x = 664, y = 404, w = 56, h = 140;
+  c.fillStyle = 'rgba(0,0,0,0.35)';
+  c.beginPath(); c.ellipse(x + w / 2, y + h + 8, 36, 7, 0, 0, Math.PI * 2); c.fill();
+  const g = c.createLinearGradient(x, y, x + w, y);
+  g.addColorStop(0, '#46586e'); g.addColorStop(0.5, '#5c718c'); g.addColorStop(1, '#33435a');
+  c.fillStyle = g; rr(c, x, y, w, h, 10); c.fill();
+  c.strokeStyle = '#141c2a'; c.lineWidth = 3.5; c.stroke();
+  text(c, 'TIDE', x + w / 2, y + 16, 13, GOLD_HI, 'center', 700, 'Verdana, sans-serif');
+  // Glass tube with the water standing at the marker.
+  const tx = x + 36, ty = y + 30, th = 66;
+  rr(c, tx, ty, 13, th, 6);
+  c.fillStyle = 'rgba(16,32,52,0.9)'; c.fill();
+  const fillH = 6 + (s.tideLevel / (TIDE_LEVELS.length - 1)) * (th - 10);
+  rr(c, tx + 2, ty + th - fillH, 9, fillH - 2, 4);
+  c.fillStyle = s.tideHigh ? '#57d98a' : '#6ec6ff'; c.fill();
+  c.strokeStyle = 'rgba(220,235,255,0.8)'; c.lineWidth = 2;
+  rr(c, tx, ty, 13, th, 6); c.stroke();
+  // Notch labels, top to bottom, the live one lit.
+  TIDE_LEVELS.slice().reverse().forEach((level, i) => {
+    const idx = TIDE_LEVELS.length - 1 - i;
+    const ly = ty + 8 + i * ((th - 14) / (TIDE_LEVELS.length - 1));
+    const live = s.tideLevel === idx;
+    c.strokeStyle = live ? GOLD_HI : 'rgba(243,229,195,0.5)'; c.lineWidth = 2;
+    line(c, tx - 7, ly, tx - 1, ly);
+    text(c, level, x + 17, ly, level === 'RISING' ? 8.5 : 9.5,
+      live ? (s.tideHigh ? '#a8e69a' : GOLD_HI) : 'rgba(243,229,195,0.65)',
+      'center', 700, 'Verdana, sans-serif');
+  });
+  // Crank wheel under the tube.
+  const wx2 = x + w / 2, wy2 = y + h - 24;
+  circ(c, wx2, wy2, 17); c.strokeStyle = '#c8d2e0'; c.lineWidth = 5; c.stroke();
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + s.tideLevel * 0.7 + 0.4;
+    c.strokeStyle = '#c8d2e0'; c.lineWidth = 4;
+    line(c, wx2, wy2, wx2 + Math.cos(a) * 15, wy2 + Math.sin(a) * 15);
+  }
+  circ(c, wx2, wy2, 5.5); c.fillStyle = GOLD; c.fill();
+  rr(c, x - 56, y - 36, w + 16, 24, 8);
+  c.fillStyle = 'rgba(10,16,26,0.9)'; c.fill();
+  c.strokeStyle = s.tideHigh ? '#57d98a' : GOLD; c.lineWidth = 2; c.stroke();
+  text(c, s.tideHigh ? 'TIDE HIGH ✓' : 'crank the tide', x + w / 2 - 48, y - 23, 11.5,
+    s.tideHigh ? '#a8e69a' : INK, 'center', 700, 'Verdana, sans-serif');
 }
 
 function drawSafe(c, s, t) {
@@ -441,7 +655,7 @@ function drawSafe(c, s, t) {
     c.fillStyle = '#0e2e1c'; rr(c, x, y, w, h, 10); c.fill();
     drawGearIcon(c, x + 40, y + 56, 30, GOLD);
     drawHammerIcon(c, x + 76, y + 116, 1.05);
-    text(c, '✓ OPEN', x + w / 2, y + h + 26, 17, '#a8e69a', 'center');
+    text(c, '✓ OPEN', x + w / 2 + 18, y + h + 26, 17, '#a8e69a', 'center');
     // Door swung aside, its keypad still glowing green on the panel.
     c.fillStyle = '#46586e'; rr(c, x + w + 6, y + 8, 46, h - 16, 8); c.fill();
     c.strokeStyle = '#141c2a'; c.lineWidth = 3; c.stroke();
@@ -540,6 +754,14 @@ function drawBellAndWinch(c, s, t) {
   c.moveTo(-52, 70); c.bezierCurveTo(-74, 140, -76, 210, -84, 268);
   c.lineTo(-52, 268); c.bezierCurveTo(-46, 190, -40, 120, -30, 76);
   c.closePath(); c.fill();
+  // Verdigris patina weeping from the inscription bands.
+  c.fillStyle = 'rgba(70,140,120,0.28)';
+  for (const [px3, pw] of [[-78, 9], [-24, 7], [38, 10], [82, 8]]) {
+    c.beginPath();
+    c.moveTo(px3, 132); c.lineTo(px3 + pw, 132);
+    c.lineTo(px3 + pw - 2, 236); c.lineTo(px3 + 2, 236);
+    c.closePath(); c.fill();
+  }
   c.restore();
   if (s.resonance > 0 || s.escaped) {
     // Sound rings rolling out over the harbour, louder per strike.
@@ -633,9 +855,11 @@ function drawBellAndWinch(c, s, t) {
   c.beginPath(); c.ellipse(948, 518, 24, 7, 0, 0, Math.PI * 2);
   c.fillStyle = '#8a6a3a'; c.fill(); c.stroke();
   for (const yy of [536, 562, 588]) line(c, 923, yy, 973, yy);
+  text(c, 'OIL', 948, 562, 15, 'rgba(243,229,195,0.75)', 'center');
   c.fillStyle = '#7c5a30'; rr(c, 990, 552, 72, 52, 5); c.fill();
   c.strokeStyle = '#3a2410'; c.lineWidth = 3; c.stroke();
   line(c, 990, 552, 1062, 604); line(c, 1062, 552, 990, 604);
+  text(c, 'IX', 1026, 580, 17, 'rgba(58,36,16,0.8)', 'center');
   c.strokeStyle = '#d9b878'; c.lineWidth = 5;
   for (let i = 0; i < 3; i++) { c.beginPath(); c.ellipse(498, 604 - i * 7, 38 - i * 7, 12 - i * 2, 0, 0, Math.PI * 2); c.stroke(); }
   if (!s.climb) {
@@ -792,6 +1016,12 @@ function drawKeeper(c, s, t) {
   line(c, 952, 420, 952, 488); line(c, 952, 507, 952, 558);
   c.fillStyle = '#22394a';
   rr(c, 918, 518, 26, 20, 4); c.fill(); rr(c, 962, 518, 26, 20, 4); c.fill();
+  // Oilskin folds catching the lantern light.
+  c.strokeStyle = 'rgba(190,220,240,0.20)'; c.lineWidth = 3;
+  for (const fx of [924, 938, 976, 988]) {
+    c.beginPath(); c.moveTo(fx, 452);
+    c.quadraticCurveTo(fx - 4, 510, fx - 2, 556); c.stroke();
+  }
   // Scarf: wrap behind the beard, striped tail down the coat.
   c.fillStyle = '#b84a3a';
   c.beginPath(); c.ellipse(952, 402, 42, 17, 0, 0, Math.PI * 2); c.fill();
@@ -986,6 +1216,14 @@ function drawItemIcon(c, item, x, y) {
     c.strokeStyle = '#7a6238'; c.lineWidth = 2;
     for (let i = 0; i < 3; i++) line(c, x - 13, y - 12 + i * 9, x + 13, y - 12 + i * 9);
     text(c, 'IX', x, y + 13, 13, '#b84a4a', 'center');
+  } else if (item === 'chart') {
+    c.fillStyle = '#1c2c4e'; rr(c, x - 24, y - 26, 48, 48, 5); c.fill();
+    c.strokeStyle = GOLD; c.lineWidth = 2.5; c.stroke();
+    const pts = [[-14, 12], [-6, -2], [3, 4], [12, -10], [17, -17]];
+    c.strokeStyle = 'rgba(190,220,255,0.75)'; c.lineWidth = 1.8;
+    c.beginPath(); pts.forEach(([px4, py4], i) => i ? c.lineTo(x + px4, y + py4) : c.moveTo(x + px4, y + py4)); c.stroke();
+    pts.forEach(([px4, py4], i) => drawStarShape(c, x + px4, y + py4, i === 4 ? 7 : 4, i === 4 ? '#ffd166' : '#dfeaff', null));
+    text(c, 'SE', x + 13, y + 15, 11, GOLD_HI, 'center', 700, 'Verdana, sans-serif');
   } else if (item === 'lamp') {
     const lg = c.createRadialGradient(x, y - 6, 3, x, y - 6, 38);
     lg.addColorStop(0, 'rgba(255,205,110,0.9)'); lg.addColorStop(1, 'rgba(255,160,50,0)');
@@ -1008,13 +1246,15 @@ function drawHud(c, s) {
   c.strokeStyle = 'rgba(232,182,76,0.7)'; c.lineWidth = 2.5;
   line(c, 0, 66, W, 66);
   text(c, 'THE NINTH BELL', 26, 26, 34, GOLD_HI, 'left');
-  text(c, '3 locks · swing the bell · climb the rope', 28, 52, 13.5, INK, 'left', 600, 'Verdana, sans-serif');
+  text(c, '3 locks · 10 chained steps · climb the rope', 28, 52, 13.5, INK, 'left', 600, 'Verdana, sans-serif');
   // Lock chips: the difficulty ramp I -> II -> III, state at a glance.
   const locks = [
     ['I', 'Wheel Door', '●○○ wind-rose', s.drawerOpen],
     ['II', 'Wall Safe', '●●○ keypad', s.safeOpen],
     ['III', 'Bell Gear', s.ropeDropped && !s.escaped ? '●●● climb the rope'
-      : s.chainReady ? `●●● resonance ${s.resonance}/3` : '●●● chain + swing', s.escaped],
+      : s.chainReady ? `●●● resonance ${s.resonance}/3`
+      : s.safeOpen && !(s.scopeAligned && s.tideHigh && s.signalSent) ? '●●● scope·tide·signal'
+      : '●●● chain + swing', s.escaped],
   ];
   locks.forEach(([num, name, sub, done], i) => {
     const x = 408 + i * 196, y = 9;
@@ -1030,7 +1270,7 @@ function drawHud(c, s) {
   });
   text(c, `⏱ ${formatTime(s.escaped && s.escapeTime !== null ? s.escapeTime : s.elapsed)}`,
     1128, 24, 22, INK, 'center', 700, 'Verdana, sans-serif');
-  text(c, `locks ${locksSolved(s)}/3 · seen ${s.examined.length}/8 · ★ ${s.stars.length}/3`, 1128, 50, 12.5, GOLD_HI, 'center', 700, 'Verdana, sans-serif');
+  text(c, `locks ${locksSolved(s)}/3 · seen ${s.examined.length}/${Object.keys(EXAMINABLES).length} · ★ ${s.stars.length}/3`, 1128, 50, 12.5, GOLD_HI, 'center', 700, 'Verdana, sans-serif');
   // Clue log: a small card pinned over the wall above the door.
   const entries = s.log.slice(-3);
   rr(c, 20, 78, 262, 30 + entries.length * 24, 10);
@@ -1066,24 +1306,24 @@ function drawInventory(c, s) {
   text(c, 'INVENTORY', 74, BAR_Y + 34, 16, GOLD_HI, 'center');
   text(c, 'of finds', 74, BAR_Y + 58, 12.5, 'rgba(243,229,195,0.7)', 'center', 600, 'Verdana, sans-serif');
   text(c, 'H hint · R restart', 74, BAR_Y + 82, 11, 'rgba(243,229,195,0.55)', 'center', 600, 'Verdana, sans-serif');
-  const order = ['key', 'note', 'lamp', 'gear', 'hammer'];
+  const order = ['key', 'note', 'lamp', 'chart', 'gear', 'hammer'];
   order.forEach((item, i) => {
-    const x = 146 + i * 148, y = BAR_Y + 7;
+    const x = 146 + i * 124, y = BAR_Y + 7;
     const has = s.inventory.includes(item);
     const sel = s.selected === item;
-    rr(c, x, y, 136, 88, 11);
+    rr(c, x, y, 116, 88, 11);
     c.fillStyle = sel ? '#4a3a16' : has ? '#26324a' : '#1a2233'; c.fill();
     c.strokeStyle = sel ? GOLD_HI : has ? GOLD : '#33415c'; c.lineWidth = sel ? 4 : 2.5; c.stroke();
     if (has) {
-      drawItemIcon(c, item, x + 68, y + 34);
-      text(c, ITEMS[item].name, x + 68, y + 74, 14, INK, 'center', 700, 'Verdana, sans-serif');
+      drawItemIcon(c, item, x + 58, y + 34);
+      text(c, ITEMS[item].name, x + 58, y + 74, 13, INK, 'center', 700, 'Verdana, sans-serif');
     } else {
-      text(c, '?', x + 68, y + 34, 30, 'rgba(243,229,195,0.35)', 'center');
-      text(c, 'not found', x + 68, y + 72, 12.5, 'rgba(243,229,195,0.4)', 'center', 600, 'Verdana, sans-serif');
+      text(c, '?', x + 58, y + 34, 30, 'rgba(243,229,195,0.35)', 'center');
+      text(c, 'not found', x + 58, y + 72, 12.5, 'rgba(243,229,195,0.4)', 'center', 600, 'Verdana, sans-serif');
     }
   });
   // Message strip on the right of the bar.
-  wrapText(c, s.message, 902, BAR_Y + 30, 356, 16, '#ffe9b8');
+  wrapText(c, s.message, 896, BAR_Y + 30, 362, 16, '#ffe9b8');
 }
 
 function drawSafeCloseup(c, s, t) {
@@ -1356,6 +1596,7 @@ export function draw(c, s, t = 0) {
   drawWindRose(c, s);
   drawShelfAndDesk(c, s, t);
   drawSafe(c, s, t);
+  drawTideGate(c, s);
   drawBellAndWinch(c, s, t);
   drawStars(c, s, t);
   // The keeper climbs toward the rope and up past the window as the
@@ -1392,6 +1633,7 @@ export function draw(c, s, t = 0) {
   if (s.focus === 'winch') drawWinchCloseup(c, s, t);
   if (s.focus === 'wheel' && !s.drawerOpen) drawWheelCloseup(c, s);
   if (s.focus === 'note') drawJournal(c, s);
+  if (s.focus === 'scope') drawScopeCloseup(c, s, t);
   drawEscaped(c, s);
 }
 
@@ -1406,6 +1648,14 @@ export function hotspots(s) {
       spots.push({ id: `key:${d}`, x: kx + (i % 3) * 62, y: ky + 38 + Math.floor(i / 3) * 42, w: 54, h: 36 });
     });
     digitsBottles(spots, x + 92, y + 84, 86, 52, 98);
+    spots.push({ id: 'close', x: 0, y: 0, w: W, h: BAR_Y });
+    return spots;
+  }
+  if (s.focus === 'scope') {
+    spots.push({ id: 'close', x: 300 + 680 - 48, y: 64 + 8, w: 40, h: 40 });
+    BEARINGS.forEach((b, i) => {
+      spots.push({ id: `bearing:${b}`, x: 340 + i * 160, y: 492, w: 144, h: 46 });
+    });
     spots.push({ id: 'close', x: 0, y: 0, w: W, h: BAR_Y });
     return spots;
   }
@@ -1437,6 +1687,9 @@ export function hotspots(s) {
   spots.push({ id: 'star:rose', x: 592, y: 552, w: 52, h: 52 });
   spots.push({ id: 'star:shelf', x: 548, y: 206, w: 52, h: 52 });
   spots.push({ id: 'star:crate', x: 986, y: 554, w: 52, h: 52 });
+  spots.push({ id: 'scope', x: 812, y: 332, w: 108, h: 124 });
+  spots.push({ id: 'tide', x: 656, y: 364, w: 72, h: 186 });
+  spots.push({ id: 'signal', x: 516, y: 376, w: 76, h: 104 });
   spots.push({ id: 'examine:cat', x: 986, y: 452, w: 84, h: 104 });
   spots.push({ id: 'examine:keeper', x: 1094, y: 240, w: 116, h: 378 });
   spots.push({ id: 'examine:clock', x: 316, y: 76, w: 84, h: 84 });
@@ -1444,7 +1697,11 @@ export function hotspots(s) {
   spots.push({ id: 'examine:books', x: 548, y: 244, w: 52, h: 66 });
   spots.push({ id: 'examine:barrel', x: 921, y: 514, w: 34, h: 90 });
   spots.push({ id: 'examine:chart', x: 346, y: 414, w: 126, h: 40 });
-  spots.push({ id: 'examine:telescope', x: 840, y: 362, w: 96, h: 44 });
+  spots.push({ id: 'examine:porthole', x: 96, y: 214, w: 66, h: 66 });
+  spots.push({ id: 'examine:jars', x: 234, y: 240, w: 68, h: 54 });
+  spots.push({ id: 'examine:herbs', x: 236, y: 294, w: 62, h: 80 });
+  spots.push({ id: 'examine:candle', x: 238, y: 378, w: 52, h: 72 });
+  spots.push({ id: 'examine:coil', x: 452, y: 576, w: 94, h: 42 });
   // Wheel dial compass points.
   const cx = 129, cy = 410;
   spots.push({ id: 'wheel:N', x: cx - 20, y: cy - 88, w: 40, h: 40 });
@@ -1460,8 +1717,8 @@ export function hotspots(s) {
   spots.push({ id: 'bell', x: 808, y: 150, w: 308, h: 300 });
   spots.push({ id: 'window', x: 798, y: 78, w: 304, h: 332 });
   // Inventory slots.
-  ['key', 'note', 'lamp', 'gear', 'hammer'].forEach((item, i) => {
-    spots.push({ id: `item:${item}`, x: 146 + i * 148, y: BAR_Y + 7, w: 136, h: 88 });
+  ['key', 'note', 'lamp', 'chart', 'gear', 'hammer'].forEach((item, i) => {
+    spots.push({ id: `item:${item}`, x: 146 + i * 124, y: BAR_Y + 7, w: 116, h: 88 });
   });
   return spots;
 }
@@ -1476,6 +1733,156 @@ export function hitTest(s, x, y) {
   return null;
 }
 
+// The telescope up close: a brass-ringed circle of night sea, the
+// star chart pinned beside it, four bearings to swing through. Only
+// south-east puts the dawn star over the rescue boat.
+function drawScopeCloseup(c, s, t) {
+  c.fillStyle = 'rgba(6,10,18,0.74)';
+  c.fillRect(0, 0, W, BAR_Y);
+  const x = 300, y = 64, w = 680, h = 512;
+  rr(c, x, y, w, h, 18);
+  const g = c.createLinearGradient(x, y, x + w, y + h);
+  g.addColorStop(0, '#2c3850'); g.addColorStop(1, '#182136');
+  c.fillStyle = g; c.fill();
+  c.strokeStyle = GOLD; c.lineWidth = 4; c.stroke();
+  text(c, 'THE TELESCOPE', x + w / 2, y + 36, 27, GOLD_HI, 'center');
+  text(c, 'swing her to the dawn star — the chart in your pack knows where',
+    x + w / 2, y + 64, 15, INK, 'center', 600, 'Verdana, sans-serif');
+  // The glass: sky, sea, and whatever the bearing finds.
+  const cx = 512, cy = 316, rad = 146;
+  c.save();
+  circ(c, cx, cy, rad); c.clip();
+  const sky = c.createLinearGradient(0, cy - rad, 0, cy + rad);
+  sky.addColorStop(0, mix('#0a1630', '#7fb2d9', s.dawn));
+  sky.addColorStop(0.58, mix('#16305c', '#f7c873', s.dawn));
+  sky.addColorStop(1, mix('#1d4a6e', '#ff9d5c', s.dawn));
+  c.fillStyle = sky; c.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+  const r = rng(23);
+  c.fillStyle = '#fff6d8';
+  for (let i = 0; i < 90; i++) {
+    c.globalAlpha = (0.3 + r() * 0.7) * (1 - s.dawn * 0.8);
+    c.fillRect(cx - rad + r() * rad * 2, cy - rad + r() * 150, 2.2, 2.2);
+  }
+  c.globalAlpha = 1;
+  // Sea with glitter and foam.
+  c.fillStyle = mix('#123a5e', '#3e7ea6', s.dawn);
+  c.fillRect(cx - rad, cy + 34, rad * 2, rad);
+  const r2 = rng(11);
+  for (let i = 0; i < 46; i++) {
+    c.fillStyle = 'rgba(190,220,255,0.55)';
+    c.fillRect(cx - rad + 16 + r2() * (rad * 2 - 50), cy + 44 + r2() * 86, 10 + r2() * 30, 2.4);
+  }
+  const bearing = s.scopeBearing;
+  if (bearing === 'SE' || s.scopeAligned) {
+    // Dawn star over the boat, her lamp flashing the pattern.
+    const sxp = cx + 52, syp = cy - 88;
+    const sg = c.createRadialGradient(sxp, syp, 1, sxp, syp, 44);
+    sg.addColorStop(0, 'rgba(255,244,200,0.95)'); sg.addColorStop(1, 'rgba(255,244,200,0)');
+    c.fillStyle = sg; circ(c, sxp, syp, 44); c.fill();
+    drawStarShape(c, sxp, syp, 15, '#fff0be', '#e8b64c');
+    text(c, 'dawn star', sxp - 6, syp + 30, 13, GOLD_HI, 'center', 700, 'Verdana, sans-serif');
+    // The boat, big in the glass, lamp lit.
+    c.save(); c.translate(cx + 6, cy + 74); c.scale(1.9, 1.9);
+    c.fillStyle = '#081426';
+    c.beginPath(); c.moveTo(0, 0); c.lineTo(58, 0); c.lineTo(46, 14); c.lineTo(10, 14);
+    c.closePath(); c.fill();
+    c.fillRect(26, -30, 4, 30);
+    c.beginPath(); c.moveTo(30, -28); c.lineTo(30, -2); c.lineTo(52, -2); c.closePath();
+    c.fillStyle = mix('#9fb6cc', '#fff6e0', s.dawn); c.fill();
+    c.beginPath(); c.moveTo(26, -26); c.lineTo(26, -2); c.lineTo(10, -2); c.closePath();
+    c.fillStyle = mix('#7e97b2', '#f2e2c0', s.dawn); c.fill();
+    const flash = 0.55 + Math.abs(Math.sin(t * 0.004)) * 0.45;
+    const lg = c.createRadialGradient(28, -37, 1, 28, -37, 13);
+    lg.addColorStop(0, `rgba(255,226,154,${flash})`); lg.addColorStop(1, 'rgba(255,226,154,0)');
+    c.fillStyle = lg; circ(c, 28, -37, 13); c.fill();
+    circ(c, 28, -37, 3.6); c.fillStyle = '#fff3b0'; c.fill();
+    c.restore();
+    text(c, 'the rescue boat', cx + 34, cy + 118, 14, INK, 'center', 700, 'Verdana, sans-serif');
+  } else if (bearing === 'E') {
+    // The lighthouse, sweeping.
+    c.fillStyle = '#0d1b2e'; c.fillRect(cx - 14, cy - 66, 28, 104);
+    c.fillStyle = '#c9d4e2'; c.fillRect(cx - 14, cy - 40, 28, 16); c.fillRect(cx - 14, cy - 8, 28, 16);
+    const beamA = Math.sin(t * 0.0009) * 0.45;
+    c.save(); c.translate(cx, cy - 72); c.rotate(beamA);
+    const bg = c.createLinearGradient(0, 0, 150, 0);
+    bg.addColorStop(0, 'rgba(255,240,180,0.6)'); bg.addColorStop(1, 'rgba(255,240,180,0)');
+    c.fillStyle = bg;
+    c.beginPath(); c.moveTo(0, 0); c.lineTo(150, -22); c.lineTo(150, 22); c.closePath(); c.fill();
+    c.restore();
+    circ(c, cx, cy - 72, 8); c.fillStyle = '#fff3b0'; c.fill();
+    text(c, 'the lighthouse — no boat', cx, cy + 122, 14, INK, 'center', 700, 'Verdana, sans-serif');
+  } else if (bearing === 'S') {
+    // Reef teeth in white water.
+    c.fillStyle = '#0a1826';
+    for (const [rx, rw, rh] of [[cx - 110, 80, 44], [cx - 30, 64, 34], [cx + 40, 76, 40]]) {
+      c.beginPath();
+      c.moveTo(rx, cy + 96); c.lineTo(rx + rw * 0.3, cy + 96 - rh);
+      c.lineTo(rx + rw * 0.65, cy + 96 - rh * 0.7); c.lineTo(rx + rw, cy + 96);
+      c.closePath(); c.fill();
+    }
+    c.strokeStyle = 'rgba(230,244,255,0.75)'; c.lineWidth = 3;
+    for (let i = 0; i < 6; i++) {
+      c.beginPath(); c.arc(cx - 90 + i * 36, cy + 100, 13, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke();
+    }
+    text(c, 'the reef — white water, no boat', cx, cy + 128, 14, INK, 'center', 700, 'Verdana, sans-serif');
+  } else {
+    text(c, bearing === 'NE' ? 'empty sea, last of the rain' : 'swing the glass — pick a bearing',
+      cx, cy + 122, 14, INK, 'center', 700, 'Verdana, sans-serif');
+  }
+  // Crosshair.
+  c.strokeStyle = 'rgba(255,226,154,0.5)'; c.lineWidth = 2;
+  line(c, cx - rad + 18, cy, cx - 26, cy); line(c, cx + 26, cy, cx + rad - 18, cy);
+  line(c, cx, cy - rad + 18, cx, cy - 26); line(c, cx, cy + 26, cx, cy + rad - 18);
+  circ(c, cx, cy, 24); c.stroke();
+  c.restore();
+  // Brass ring of the scope.
+  circ(c, cx, cy, rad + 6); c.strokeStyle = '#7c5a24'; c.lineWidth = 13; c.stroke();
+  circ(c, cx, cy, rad + 6); c.strokeStyle = GOLD; c.lineWidth = 4; c.stroke();
+  c.fillStyle = GOLD;
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    circ(c, cx + Math.cos(a) * (rad + 6), cy + Math.sin(a) * (rad + 6), 3.4); c.fill();
+  }
+  // Star chart card pinned beside the glass: the clue, plain sight.
+  const chx = 700, chy = 168, chw = 244, chh = 212;
+  rr(c, chx, chy, chw, chh, 12);
+  c.fillStyle = '#1c2c4e'; c.fill();
+  c.strokeStyle = GOLD; c.lineWidth = 3; c.stroke();
+  text(c, 'STAR CHART', chx + chw / 2, chy + 26, 17, GOLD_HI, 'center');
+  const pts = [[-70, 52], [-38, 8], [-4, 26], [34, -22], [66, -52]];
+  c.strokeStyle = 'rgba(190,220,255,0.8)'; c.lineWidth = 2.2;
+  c.beginPath();
+  pts.forEach(([px4, py4], i) => i ? c.lineTo(chx + chw / 2 + px4, chy + 104 + py4) : c.moveTo(chx + chw / 2 + px4, chy + 104 + py4));
+  c.stroke();
+  pts.forEach(([px4, py4], i) => {
+    drawStarShape(c, chx + chw / 2 + px4, chy + 104 + py4, i === 4 ? 13 : 7,
+      i === 4 ? '#ffd166' : '#dfeaff', null);
+  });
+  text(c, 'dawn star: SOUTH-EAST', chx + chw / 2, chy + chh - 38, 15, GOLD_HI, 'center', 700, 'Verdana, sans-serif');
+  text(c, 'over the reef, over the boat', chx + chw / 2, chy + chh - 16, 12.5, INK, 'center', 600, 'Verdana, sans-serif');
+  if (s.scopeAligned) {
+    rr(c, chx, chy + chh + 14, chw, 52, 11);
+    c.fillStyle = 'rgba(30,68,38,0.95)'; c.fill();
+    c.strokeStyle = '#57d98a'; c.lineWidth = 2.5; c.stroke();
+    text(c, 'she flashes:', chx + chw / 2, chy + chh + 30, 12.5, INK, 'center', 600, 'Verdana, sans-serif');
+    text(c, 'LONG · SHORT · LONG', chx + chw / 2, chy + chh + 51, 16, '#a8e69a', 'center', 700, 'Verdana, sans-serif');
+  }
+  // Bearing buttons along the bottom.
+  const labels = { NE: 'NE · 45°', E: 'E · 90°', SE: 'SE · 135°', S: 'S · 180°' };
+  BEARINGS.forEach((b, i) => {
+    const bx = 340 + i * 160, by = 492;
+    const live = s.scopeBearing === b;
+    const right = live && s.scopeAligned;
+    rr(c, bx, by, 144, 46, 12);
+    c.fillStyle = right ? '#1e4426' : live ? '#4a3a16' : '#202a3e'; c.fill();
+    c.strokeStyle = right ? '#57d98a' : live ? GOLD_HI : '#3a4a61';
+    c.lineWidth = live ? 4 : 2.5; c.stroke();
+    text(c, right ? `✓ ${labels[b]}` : labels[b], bx + 72, by + 24, 18,
+      right ? '#a8e69a' : live ? GOLD_HI : INK, 'center', 700, 'Verdana, sans-serif');
+  });
+  closeButton(c, x + w - 28, y + 28);
+}
+
 function drawJournal(c, s) {
   c.fillStyle = 'rgba(6,10,18,0.72)';
   c.fillRect(0, 0, W, BAR_Y);
@@ -1488,7 +1895,7 @@ function drawJournal(c, s) {
   text(c, "THE KEEPER'S JOURNAL", x + w / 2, y + 40, 25, '#40260d', 'center');
   const pages = journalPages(s);
   pages.forEach((page, i) => {
-    wrapText(c, page, x + 36, y + 92 + i * 82, w - 72, 16, '#4a3418');
+    wrapText(c, page, x + 36, y + 86 + i * 66, w - 72, 15, '#4a3418');
   });
   if (!s.safeOpen) {
     text(c, 'more pages are stuck together... open the next lock', x + w / 2, y + h - 34, 14, '#7a6238', 'center', 600, 'Verdana, sans-serif');

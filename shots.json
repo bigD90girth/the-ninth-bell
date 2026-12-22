@@ -1,6 +1,6 @@
 [
   { "name": "1-cover.jpg", "query": "?shot=cover" },
   { "name": "2-keypad.jpg", "query": "?shot=keypad" },
-  { "name": "3-winch.jpg", "query": "?shot=winch" },
+  { "name": "3-telescope.jpg", "query": "?shot=scope" },
   { "name": "4-dawn.jpg", "query": "?shot=dawn" }
 ]

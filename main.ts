@@ -2,8 +2,11 @@
 // top of a harbour bell tower, three locks, and a bell that has to
 // speak before dawn. Lock I is the wheel door and the wind-rose
 // carved in the floor; Lock II is the wall safe whose code the
-// signal bottles spell; Lock III is the bell gear, the chain pulled
-// short-short-long, then three hammer strikes timed to the swinging
+// signal bottles spell; Lock III is the harbour first — telescope
+// aligned south-east on the dawn star, tide gate cranked to HIGH,
+// signal lamp flashed long-short-long — then the bell gear, the
+// chain pulled short-short-long, and three hammer strikes timed to
+// the swinging
 // bell — each true hit builds the resonance and pulls dawn up in
 // stages — and a five-pull climb up the rescue rope. Every lock
 // changes the room itself: the lamp catches, the safe breathes green

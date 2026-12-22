@@ -1,9 +1,9 @@
 // THE NINTH BELL — input, sound and the game loop. All puzzle rules
 // live in state.js; all drawing lives in render.js.
 import {
-  clearKeypad, climbRope, collectStar, examine, fitGear, hint, newGame,
-  pressKeypad, pullChain, selectItem, shotState, strikeBell, swingPosition,
-  touchBottle, turnWheel,
+  alignScope, clearKeypad, climbRope, collectStar, examine, fitGear,
+  flashSignal, hint, newGame, pressKeypad, pullChain, selectItem, shotState,
+  strikeBell, swingPosition, touchBottle, turnTideGate, turnWheel,
 } from './state.js';
 import { H, W, draw, hitTest } from './render.js';
 
@@ -14,7 +14,8 @@ const shot = params.get('shot');
 
 let state = shot ? shotState(shot) : newGame();
 let started = performance.now();
-let chainPressAt = null;
+let pressAt = null;
+let pressTarget = null; // 'chain' | 'signal' — both read tap vs hold
 
 // --- Sound: everything synthesised, no audio files. A struck bell is
 // inharmonic partials over a long decay; the rest is small mechanics.
@@ -78,6 +79,10 @@ const sfx = {
   },
   climb() { noise(0.3, 0.16, 900); tone(220, 0.22, 0.08, 'triangle', 330); },
   star() { tone(1568, 0.35, 0.09); tone(2093, 0.5, 0.07); },
+  scope() { noise(0.14, 0.1, 1800); tone(988, 0.16, 0.06, 'triangle'); },
+  tide() { noise(0.3, 0.16, 500); tone(196, 0.3, 0.1, 'triangle', 147); },
+  flash(long) { tone(long ? 740 : 988, long ? 0.55 : 0.22, 0.09, 'sine'); },
+  answer() { tone(740, 0.5, 0.07); setTimeout(() => tone(988, 0.25, 0.06), 420); setTimeout(() => tone(740, 0.6, 0.07), 760); },
 };
 
 function elapsedNow() {
@@ -95,6 +100,7 @@ function act(id) {
     mistakes: state.mistakes, wind: state.windInput.length,
     chain: state.chainInput.length, resonance: state.resonance,
     climb: state.climb, stars: state.stars.length,
+    scope: state.scopeAligned, tide: state.tideHigh, signal: state.signalSent,
   };
   if (id.startsWith('wheel:')) {
     turnWheel(state, id.slice(6));
@@ -109,6 +115,22 @@ function act(id) {
     if (state.safeOpen) state.focus = null;
   } else if (id.startsWith('examine:')) examine(state, id.slice(8));
   else if (id.startsWith('star:')) collectStar(state, id.slice(5));
+  else if (id === 'scope') {
+    if (!state.drawerOpen) state.message = 'A brass telescope on the sill. Too dark to read its chart — the room needs its lamp first.';
+    else {
+      state.focus = 'scope';
+      state.message = state.scopeAligned
+        ? 'South-east, under the dawn star: the boat. She flashes long, short, long.'
+        : 'The telescope, up close. The star chart marks the dawn star south-east.';
+      sfx.lean();
+    }
+  } else if (id.startsWith('bearing:')) { alignScope(state, id.slice(8)); sfx.scope(); }
+  else if (id === 'tide') turnTideGate(state);
+  else if (id === 'signal') {
+    state.message = state.signalSent
+      ? 'The boat has answered. She is coming in over the reef.'
+      : 'The signal lamp: tap for a short flash, hold for a long one. She flashed long, short, long.';
+  }
   else if (id === 'rope') climbRope(state, elapsedNow());
   else if (id === 'item:note' && state.inventory.includes('note')) {
     state.focus = 'note';
@@ -159,6 +181,10 @@ function act(id) {
   else if (state.windInput.length > before.wind) sfx.bolt();
   if (state.safeOpen && !before.safe) sfx.safe();
   if (state.gearFitted && !before.gear) sfx.clunk();
+  if (state.scopeAligned && !before.scope) sfx.star();
+  if (state.tideHigh && !before.tide) sfx.tide();
+  else if (id === 'tide' && !before.tide) sfx.tide();
+  if (state.signalSent && !before.signal) sfx.answer();
   if (state.resonance > before.resonance) sfx.bell(state.resonance);
   if (state.climb > before.climb) sfx.climb();
   if (state.stars.length > before.stars) sfx.star();
@@ -182,25 +208,39 @@ function canvasPos(event) {
 canvas.addEventListener('pointerdown', (event) => {
   const { x, y } = canvasPos(event);
   const id = hitTest(state, x, y);
-  if (id === 'chain') {
-    chainPressAt = performance.now();
-    state.message = 'Holding the chain... release quickly for short, hold for long.';
+  if (id === 'chain' || id === 'signal') {
+    pressAt = performance.now();
+    pressTarget = id;
+    state.message = id === 'chain'
+      ? 'Holding the chain... release quickly for short, hold for long.'
+      : 'Lamp shutter open... release quickly for short, hold for long.';
     return;
   }
   act(id);
 });
 canvas.addEventListener('pointerup', (event) => {
-  if (chainPressAt === null) return;
-  const held = performance.now() - chainPressAt;
-  chainPressAt = null;
+  if (pressAt === null) return;
+  const held = performance.now() - pressAt;
+  const target = pressTarget;
+  pressAt = null;
+  pressTarget = null;
   const { x, y } = canvasPos(event);
-  if (hitTest(state, x, y) !== 'chain' && held < 80) return;
+  if (hitTest(state, x, y) !== target && held < 80) return;
   const kind = held >= 550 ? 'long' : 'short';
-  const beforeChain = state.chainInput.length;
   const beforeMistakes = state.mistakes;
-  pullChain(state, kind);
-  sfx.chain(kind === 'long');
-  if (state.chainInput.length > beforeChain) sfx.bolt();
+  if (target === 'signal') {
+    const beforeSignal = state.signalInput.length;
+    const wasSent = state.signalSent;
+    flashSignal(state, kind);
+    sfx.flash(kind === 'long');
+    if (state.signalSent && !wasSent) sfx.answer();
+    else if (state.signalInput.length > beforeSignal) sfx.bolt();
+  } else {
+    const beforeChain = state.chainInput.length;
+    pullChain(state, kind);
+    sfx.chain(kind === 'long');
+    if (state.chainInput.length > beforeChain) sfx.bolt();
+  }
   if (state.mistakes > beforeMistakes) sfx.grind();
 });
 canvas.addEventListener('pointermove', (event) => {
@@ -224,13 +264,17 @@ window.addEventListener('keydown', (event) => {
   else if (k === 'e' || k === 'E') act('wheel:E');
   else if (k === 's' || k === 'S') act('wheel:S');
   else if (k === 'w' || k === 'W') act('wheel:W');
+  else if (k === 't' || k === 'T') act('tide');
+  else if (k === 'f') { flashSignal(state, 'short'); sfx.flash(false); }
+  else if (k === 'F') { flashSignal(state, 'long'); sfx.flash(true); }
   else if (k === ' ') { event.preventDefault(); act(state.ropeDropped && !state.escaped ? 'rope' : 'bell'); }
 });
 
 function restart() {
   state = newGame();
   started = performance.now();
-  chainPressAt = null;
+  pressAt = null;
+  pressTarget = null;
 }
 
 function frame(now) {
